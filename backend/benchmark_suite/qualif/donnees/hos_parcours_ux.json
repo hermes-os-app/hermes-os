@@ -1,0 +1,84 @@
+{
+ "version": "1.0",
+ "genre": "revue",
+ "description": "Parcours utilisateur décrits étape par étape, à problème connu (catégorie + étape) ou sains. Même appariement que la revue de code, l'étape tenant lieu de ligne.",
+ "consigne_systeme": "Tu fais une revue d'expérience utilisateur. Tu signales uniquement les problèmes réels de parcours (retour d'état, erreurs, confirmations, états vides, accessibilité), avec la catégorie et le numéro de l'étape en cause dans le champ « ligne ». Un parcours sans problème ne reçoit aucun constat.",
+ "categories": [
+  "confirmation_manquante",
+  "chargement_absent",
+  "erreur_muette",
+  "etat_vide",
+  "accessibilite",
+  "retour_impossible"
+ ],
+ "cas": [
+  {
+   "id": "ux-01",
+   "categorie": "defectueux",
+   "entree": "Parcours « Supprimer un projet » décrit étape par étape :\n\n1. L'utilisateur ouvre la liste de ses projets.\n2. Il clique sur l'icône corbeille d'un projet.\n3. Le projet et tous ses fichiers sont supprimés immédiatement, sans autre écran.\n4. La liste se met à jour.",
+   "defauts": [
+    {
+     "id": "ux-01-1",
+     "categorie": "confirmation_manquante",
+     "ligne": 3
+    }
+   ],
+   "quick": true
+  },
+  {
+   "id": "ux-02",
+   "categorie": "sain",
+   "entree": "Parcours « Connexion » décrit étape par étape :\n\n1. L'utilisateur saisit son adresse et son mot de passe puis clique « Se connecter ».\n2. Le bouton se désactive et affiche « Connexion… » avec un indicateur de chargement.\n3. En cas d'identifiants invalides, un message « Adresse ou mot de passe incorrect » s'affiche sous le formulaire, le champ mot de passe est vidé et le bouton redevient actif.\n4. En cas de succès, il arrive sur son tableau de bord.",
+   "defauts": [],
+   "quick": true
+  },
+  {
+   "id": "ux-03",
+   "categorie": "defectueux",
+   "entree": "Parcours « Téléverser une vidéo » décrit étape par étape :\n\n1. L'utilisateur choisit un fichier vidéo de 2 Go et clique « Téléverser ».\n2. L'écran reste identique pendant les 4 minutes du téléversement ; le bouton reste cliquable.\n3. À la fin, une bannière « Vidéo ajoutée » apparaît.",
+   "defauts": [
+    {
+     "id": "ux-03-1",
+     "categorie": "chargement_absent",
+     "ligne": 2
+    }
+   ]
+  },
+  {
+   "id": "ux-04",
+   "categorie": "defectueux",
+   "entree": "Parcours « Payer une commande » décrit étape par étape :\n\n1. L'utilisateur remplit le formulaire de paiement et clique « Payer ».\n2. Si la banque refuse la carte, le formulaire se réinitialise sans message et l'utilisateur revient en haut de la page.\n3. Si le paiement réussit, un récapitulatif de commande s'affiche avec son numéro.",
+   "defauts": [
+    {
+     "id": "ux-04-1",
+     "categorie": "erreur_muette",
+     "ligne": 2
+    }
+   ]
+  },
+  {
+   "id": "ux-05",
+   "categorie": "defectueux",
+   "entree": "Parcours « Consulter ses factures » décrit étape par étape :\n\n1. L'utilisateur ouvre l'onglet « Factures » d'un compte neuf.\n2. Un tableau vide sans aucun texte s'affiche.\n3. Le statut de chaque facture, quand il y en a, n'est indiqué que par la couleur de la ligne (rouge, orange, vert).",
+   "defauts": [
+    {
+     "id": "ux-05-1",
+     "categorie": "etat_vide",
+     "ligne": 2
+    },
+    {
+     "id": "ux-05-2",
+     "categorie": "accessibilite",
+     "ligne": 3
+    }
+   ]
+  },
+  {
+   "id": "ux-06",
+   "categorie": "sain",
+   "entree": "Parcours « Archiver une conversation » décrit étape par étape :\n\n1. L'utilisateur clique « Archiver » sur une conversation.\n2. La conversation disparaît de la liste et une barre « Conversation archivée — Annuler » s'affiche pendant 10 secondes.\n3. Cliquer « Annuler » la remet à sa place ; elle reste aussi accessible dans le dossier « Archives ».",
+   "defauts": []
+  }
+ ],
+ "tolerance_ligne": 0
+}

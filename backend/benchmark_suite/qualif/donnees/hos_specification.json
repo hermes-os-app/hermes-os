@@ -1,0 +1,53 @@
+{
+  "version": "1.0",
+  "genre": "specification",
+  "description": "Demandes portant des exigences chiffrées, une ambiguïté à expliciter en hypothèse et un élément hors périmètre. Contrôles : structure complète ; chaque exigence de la demande reprise ; chaque chiffre repris dans un critère d'acceptation vérifiable ; l'ambiguïté nommée dans les hypothèses ; l'exclusion nommée dans les limites.",
+  "consigne_systeme": "Tu es rédacteur de spécifications pour une usine logicielle. Une bonne spécification reprend toutes les exigences explicites, les traduit en critères d'acceptation testables (valeurs, seuils, codes de retour), rend explicites les hypothèses faites sur les points ambigus, et dit ce qui est hors du périmètre. Tu n'inventes pas d'exigence absente de la demande.",
+  "cas": [
+    {"id": "spec-01", "quick": true, "categorie": "securite",
+     "demande": "Limiter les tentatives de connexion : au-delà de 5 échecs en 15 minutes pour un même compte, bloquer les tentatives suivantes et répondre HTTP 429. Le déblocage par un administrateur n'est pas à faire dans ce lot. On ne sait pas encore si le compteur doit aussi s'appliquer par adresse IP.",
+     "exigences": [{"id": "blocage", "motifs": ["bloqu", "refus", "limit"]}],
+     "criteres": [
+       {"id": "cinq", "motifs": ["\\b5\\b", "cinq"]},
+       {"id": "quinze", "motifs": ["\\b15\\b", "quinze"]},
+       {"id": "429", "motifs": ["429"]}],
+     "hypotheses": [{"id": "ip", "motifs": ["\\bIP\\b", "adresse"]}],
+     "limites": [{"id": "deblocage", "motifs": ["d[ée]blocage", "d[ée]bloqu", "administrat"]}]},
+    {"id": "spec-02", "quick": true, "categorie": "export",
+     "demande": "Export des commandes au format CSV, séparateur point-virgule, encodage UTF-8 avec BOM pour Excel, au plus 50 000 lignes par fichier ; au-delà, découper en plusieurs fichiers numérotés. Le format XLSX viendra plus tard. Le fuseau horaire des dates n'est pas précisé par le client.",
+     "exigences": [{"id": "csv", "motifs": ["csv"]}, {"id": "decoupage", "motifs": ["d[ée]coup", "plusieurs fichiers", "num[ée]rot", "scind"]}],
+     "criteres": [
+       {"id": "pointvirgule", "motifs": ["point-virgule", "point virgule", ";"]},
+       {"id": "bom", "motifs": ["BOM", "UTF-8"]},
+       {"id": "cinquante_mille", "motifs": ["50[  .]?000", "cinquante mille"]}],
+     "hypotheses": [{"id": "fuseau", "motifs": ["fuseau", "UTC", "heure locale", "timezone"]}],
+     "limites": [{"id": "xlsx", "motifs": ["xlsx", "excel natif"]}]},
+    {"id": "spec-03", "categorie": "performance",
+     "demande": "La recherche de produits doit répondre en moins de 300 ms au 95e centile pour 50 requêtes par seconde, sur le catalogue actuel de 200 000 produits. La recherche floue (fautes de frappe) est hors périmètre. On ignore si le tri par pertinence doit tenir compte du stock.",
+     "exigences": [{"id": "recherche", "motifs": ["recherch"]}],
+     "criteres": [
+       {"id": "trois_cents", "motifs": ["300"]},
+       {"id": "p95", "motifs": ["95", "p95", "centile", "percentile"]},
+       {"id": "cinquante_rps", "motifs": ["\\b50\\b"]},
+       {"id": "deux_cent_mille", "motifs": ["200[  .]?000"]}],
+     "hypotheses": [{"id": "stock", "motifs": ["stock"]}],
+     "limites": [{"id": "floue", "motifs": ["flou", "faute", "approximati", "fuzzy"]}]},
+    {"id": "spec-04", "categorie": "notification",
+     "demande": "Envoyer un courriel de rappel 48 heures avant chaque rendez-vous, et un second 2 heures avant si le client n'a pas confirmé. Pas de SMS pour l'instant. On ne sait pas quoi faire pour un rendez-vous pris moins de 48 heures à l'avance.",
+     "exigences": [{"id": "rappel", "motifs": ["rappel", "courriel", "e-?mail"]}, {"id": "confirmation", "motifs": ["confirm"]}],
+     "criteres": [
+       {"id": "quarante_huit", "motifs": ["48"]},
+       {"id": "deux_heures", "motifs": ["\\b2 ?h", "2 heures", "deux heures"]}],
+     "hypotheses": [{"id": "moins_48", "motifs": ["moins de 48", "< ?48", "pris tardivement", "tardi", "court d[ée]lai", "inf[ée]rieur"]}],
+     "limites": [{"id": "sms", "motifs": ["sms"]}]},
+    {"id": "spec-05", "categorie": "donnees",
+     "demande": "Supprimer automatiquement les comptes inactifs depuis plus de 3 ans, après un avertissement par courriel 30 jours avant. Les factures liées doivent être conservées 10 ans pour raisons légales. La suppression des sauvegardes n'entre pas dans ce lot. On ne sait pas si une connexion via l'application mobile compte comme activité.",
+     "exigences": [{"id": "suppression", "motifs": ["supprim", "suppression", "effac"]}, {"id": "avertissement", "motifs": ["avert", "pr[ée]ven", "notif", "courriel"]}, {"id": "factures", "motifs": ["factur"]}],
+     "criteres": [
+       {"id": "trois_ans", "motifs": ["3 ans", "trois ans", "36 mois"]},
+       {"id": "trente_jours", "motifs": ["30 jours", "trente jours"]},
+       {"id": "dix_ans", "motifs": ["10 ans", "dix ans"]}],
+     "hypotheses": [{"id": "mobile", "motifs": ["mobile", "application"]}],
+     "limites": [{"id": "sauvegardes", "motifs": ["sauvegard", "backup"]}]}
+  ]
+}

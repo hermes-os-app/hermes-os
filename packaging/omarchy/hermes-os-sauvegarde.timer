@@ -1,0 +1,12 @@
+# Activé par la Garde quand un disque est choisi (backend/sauvegardes/routes.py), jamais par l'installation.
+[Unit]
+Description=Hermes OS : sauvegarde hebdomadaire
+
+[Timer]
+OnCalendar=Sun *-*-* 12:30:00
+# Rattrapée au démarrage suivant si le PC était éteint ce dimanche-là.
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

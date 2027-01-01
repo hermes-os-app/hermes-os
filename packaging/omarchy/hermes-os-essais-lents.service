@@ -1,0 +1,13 @@
+[Unit]
+Description=Hermes OS : tests lents de la semaine
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=%h/.local/bin/hermes-os-essais-lents
+Nice=10
+IOSchedulingClass=idle
+# Le 23 décembre 2026, ces tests ont poussé 7 Gio des autres programmes en mémoire compressée.
+MemoryHigh=4G
+# Le module s'arrête seul au bout d'une heure ; ceci couvre un blocage du module lui-même, avant le briefing de 5 h.
+TimeoutStartSec=4200

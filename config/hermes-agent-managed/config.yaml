@@ -1,0 +1,261 @@
+# Hermes Agent security policy pinned for every Hermes OS-launched
+# invocation (ACP harness, jetable fallback, agentic probe) via the
+# agent's managed-scope overlay: $HERMES_MANAGED_DIR must point at this
+# directory so `hermes_cli.config.load_config()` deep-merges this file on
+# top of the user's own ~/.hermes/config.yaml (`_merge_managed_overlay`,
+# fail-open at the agent's own level if the directory/file is missing —
+# see hermes_cli.managed_scope). Hermes OS's own launchers therefore
+# verify this file's content themselves before spawning anything
+# (`lanceur_agent.verifier_profil_execution_gouvernee`) rather than
+# trusting the overlay to fail loudly if it silently doesn't apply.
+#
+# Measured 2026-09-17: an earlier version of this policy lived in a bare
+# file and was pointed to via a `HERMES_CONFIG` env var that the installed
+# agent never reads for config resolution at all (`get_config_path()` is
+# unconditionally `$HERMES_HOME/config.yaml`) — the whole toolset-
+# suppression boundary was therefore inert in every real invocation,
+# despite every unit test around it passing, because none of them ran the
+# real config loader.
+#
+# The harness does not have a real host-process sandbox for Hermes Agent's
+# local terminal. The execution boundary is therefore fail-closed in two
+# independent ways: toolset suppression via this file, and a pre-tool hook
+# that blocks execution before the handler even when ACP ignores suppression
+# (the hook can only register for the ACP harness path — see
+# `hermes_agent_cli.py`'s docstring for why the jetable/probe paths rely on
+# toolset suppression alone).
+# Le modèle vient de Hermes OS, jamais de la configuration personnelle de
+# l'utilisateur (2026-09-29). `~/.hermes/config.yaml` sur Omarchy : provider
+# `auto`, base_url OpenRouter, défaut `anthropic/claude-opus-4.6`. Une
+# session ACP se construisait dessus puis `session/set_model` gardait
+# l'endpoint : sans clé, AuthError à chaque mission (mesuré sous
+# l'interpréteur de l'agent) ; avec une clé, un tag local serait parti au
+# cloud. `custom` + le llama-server géré. `CUSTOM_BASE_URL`, posé par
+# `hermes_agent_acp.py` depuis les réglages, l'emporte sur ce base_url
+# (mesuré) — celui-ci n'est que le repli, jamais OpenRouter.
+model:
+  provider: custom
+  base_url: http://127.0.0.1:8090/v1
+
+# Le titre de session de l'agent par appel au modèle (2026-10-01). Hermes OS
+# ne l'affiche nulle part — l'Assistant titre ses conversations lui-même —
+# et il coûtait jusqu'à trois inférences par session, hors de tout tour :
+# 38 le 2026-10-01, dont 11 échouées sur « Loading model » parce que le
+# serveur basculait sous elles. Le titre instantané (dérivé du message,
+# sans modèle) reste.
+auxiliary:
+  title_generation:
+    model_upgrade_enabled: false
+  # La revue d'arrière-plan (mémoire et compétences) après chaque tour
+  # (2026-10-07). Elle part en parallèle sur le même modèle, hors de tout
+  # tour : le run 8 en a vu une de 18:15 à 18:51 sur le 27B (12 appels,
+  # 53 067 jetons en entrée, 14 840 en sortie) pendant que la mission
+  # attendait ce même llama-server. Hermes OS tient la mémoire de ses
+  # missions lui-même ; la revue reste active hors de Hermes OS.
+  background_review:
+    enabled: false
+
+# Le terminal de l'agent, rouvert dans Docker (décision de l'opérateur,
+# 2026-10-01). Chaque clé ci-dessous est exigée telle quelle par
+# `config/hooks/terminal_isole.py` — le lanceur refuse de démarrer, et les
+# crochets ferment le terminal, si l'une d'elles est relâchée. Conteneur par
+# session, workspace de la session seul monté sur /workspace, sans réseau.
+# Docker sans privilèges root : root dans le conteneur est l'utilisateur
+# sur l'hôte, d'où `docker_run_as_host_user: false` (le vrai uid y serait
+# un sous-uid, et les fichiers écrits n'appartiendraient plus à personne).
+# Sortie réseau du terminal (2026-10-21). Le socle ci-dessous reste sans réseau ;
+# `filtree` le laisse sortir par le seul proxy à liste blanche
+# (`backend/runtime/proxy_sortie.py`) quand ce proxy tourne réellement, et le
+# lanceur retombe sur le socle fermé s'il ne tourne pas. `fermee` : toujours
+# sans réseau.
+sortie_reseau: filtree
+
+terminal:
+  backend: docker
+  # Dérivée de nikolaik/python-nodejs:python3.11-nodejs20, plus JDK, SDK
+  # Android, Gradle et un cache préchauffé (2026-10-07) : sans réseau, un
+  # APK ne se construisait pas. `config/docker/android/construire.sh`.
+  docker_image: hermes-os/terminal-android:1
+  cwd: /workspace
+  container_persistent: false
+  docker_persist_across_processes: false
+  docker_mount_cwd_to_workspace: true
+  docker_network: false
+  docker_run_as_host_user: false
+  docker_volumes: []
+  docker_forward_env: []
+  docker_env: {}
+  docker_extra_args: []
+  docker_shared_container_key: ""
+  container_cpu: 4
+  container_memory: 8192
+  # Sans cette clé, l'agent prend son défaut (300 s) et tue le conteneur d'une session restée sans commande pendant
+  # 5 min — le temps de recharger un modèle entre deux tâches. Mission du 2026-10-29 (essai ACP 0.22.5) : conteneur
+  # tué à 12:34:01, 5 min 17 s après l'ouverture ; sept tâches suivantes en « No such container », zéro écriture.
+  # La config personnelle (`~/.hermes/config.yaml`) avait 3600 ; le profil gouverné, qui la remplace, non.
+  lifetime_seconds: 3600
+
+# La suite `hermes-acp` de l'agent n'a pas `clarify` : sans cette liste, le chat ne peut poser aucune question à choix
+# (essai réel du 2026-12-25, « je n'ai pas d'outil clarify »). Aucun serveur MCP nommé ici = tous gardés. Une mission sans
+# écran reçoit « passée » aussitôt (`backend/conversation/questions.py`) ; les rôles de l'Atelier la refusent (`roles.py`).
+platform_toolsets:
+  acp:
+    - hermes-acp
+    - clarify
+
+# Hermes Agent 1.1 cherche aussi ses outils chez Nous Research (« connecteurs » : Gmail, agendas…), allumés d'office, et s'y crée
+# une identité anonyme au premier usage. 2026-12-28 : « quels mails attendent une réponse ? » y est parti, avec une demande de
+# lecture de Gmail qui n'a échoué que faute de compte relié. Les mails et l'agenda passent par le cockpit, jamais par là.
+tools:
+  connectors:
+    enabled: false
+nous:
+  guest: false
+
+agent:
+  # `terminal` n'y figure plus : la section ci-dessus l'isole. Retirer cette
+  # section sans le remettre ici fait refuser le démarrage par le lanceur.
+  disabled_toolsets:
+    - code_execution
+  # Chien de garde de tour de Hermes Agent 0.22 : il interrompt un tour sans progrès. Le défaut (600 s) est
+  # plus court qu'un appel de modèle local chargé (jusqu'à 400 s mesurés sur le 27B en 2026-10-23, et jusqu'à
+  # 508 s le 22/10) : un tour légitime serait coupé. 1800 s coupe encore un vrai blocage. Ignoré par la 0.21.
+  # Une question posée dans le chat attend un quart d'heure (90 s d'origine : le temps de lire, elle avait disparu).
+  clarify_timeout: 900
+  turn_liveness:
+    timeout_s: 1800.0
+    poll_s: 15.0
+  # Budget d'un tour (2026-10-30). À 80 % (16 min), l'agent reçoit l'avis natif « Stop new discovery/verification work
+  # now. Produce the required final deliverable ». Carnet : trois incréments finis puis relus 25 à 40 min sans conclure.
+  # Rien n'est coupé par ce budget sur un point d'accès local (délai de flux infini) : la porte de fin et le délai de
+  # l'incrément (30 min) restent les arrêts de Hermes OS.
+  run_budget_seconds: 1200
+
+# Plafond de l'agent sur tout crochet, 30 s par défaut, au-dessus du `timeout` de chacun :
+# à 30 s, une commande du terminal local en attente d'accord échouait, et chaque outil
+# suivant recevait « callback timed out or is still running » (mesuré le 2026-11-05).
+plugins:
+  hook_callback_timeout: 320
+
+hooks:
+  pre_tool_call:
+    # `process` n'existe pas comme tool_name réel (measured against the
+    # installed agent: the real name is `process_manage`, see
+    # tools/process_registry.py PROCESS_SCHEMA) — gardé pour compatibilité
+    # avec une version antérieure de l'agent qui aurait employé ce nom, le
+    # nom réel est `process_manage`.
+    #
+    # Le module vit sous `config/hooks/`, pas `backend/security/` (2026-09-19) :
+    # `python -m backend.security.acp_tool_guard` exécutait d'abord
+    # `backend/security/__init__.py`, qui importe SQLAlchemy. L'environnement
+    # qui lance ce hook (le venv de l'agent installé) ne l'a pas — mesuré en
+    # direct : chaque appel `terminal`/`process`/`execute_code` faisait
+    # planter le hook avec `ImportError`, et la seconde ligne de défense
+    # était donc silencieusement absente à chaque invocation.
+    - matcher: "^(terminal|process|process_manage|execute_code)$"
+      command: "python -m config.hooks.acp_tool_guard"
+      # Le terminal local attend ici une décision humaine (`aegis_gate.ATTENTE_MAX_S`,
+      # 280 s). À 5 s, toute commande non validée dans la seconde échouait.
+      timeout: 300
+      fail_closed: true
+    # Ferme la dette documentée dans `ROADMAP.md` §P0 :
+    # `config/hooks/garde_workspace.py` protège `write_file`/`patch` contre
+    # l'écrasement d'un document protégé (`.hermes/proteges.txt`) et contre
+    # une cible hors du workspace confié (`HERMES_OS_WORKSPACE`, posé par
+    # `hermes_agent_acp.py`) — jusqu'ici défini mais jamais déclaré dans ce
+    # profil, donc jamais enregistré par `register_from_config`. Measured
+    # 2026-09-17 : `python -m config.hooks.garde_workspace` résout depuis
+    # n'importe quel cwd tant que `PYTHONPATH` porte la racine du dépôt
+    # (posé par `lanceur_agent.py`), namespace package sans `__init__.py`.
+    # §9.3 Lot C, item 15 : `read_file` et `search_files` aussi — la liste
+    # native de l'agent laissait lire clés SSH, `.netrc`, certificats et le
+    # jeton d'API de Hermes OS (mesuré 2026-09-30).
+    - matcher: "^(write_file|patch|read_file|search_files)$"
+      command: "python -m config.hooks.garde_workspace"
+      timeout: 5
+      fail_closed: true
+    # 2026-12-24 : `browser_exec` passe son code à `exec` sur la machine, hors du conteneur et d'Aegis. Seuls les gestes de
+    # navigation restent (`config/hooks/garde_navigateur.py`).
+    - matcher: "^browser_exec$"
+      command: "python -m config.hooks.garde_navigateur"
+      timeout: 5
+      fail_closed: true
+    # La politique d'outils du rôle de la Factory (lecture seule, pas de question,
+    # pas de délégation) — `config/hooks/politique_du_role.py`. Tous les outils :
+    # le terminal, MCP, `clarify` et `delegate_task` ne passent par aucun des
+    # hooks ci-dessus. Sans liste posée par Hermes OS, il ne fait rien.
+    - matcher: ".+"
+      command: "python -m config.hooks.politique_du_role"
+      timeout: 5
+      fail_closed: false
+    # 2026-10-21 : les serveurs MCP (rea en stdio, hermes_ollama en HTTP)
+    # tournent sur l'hôte, où `/workspace` n'existe pas. Voir
+    # `config/hooks/chemins_hote_mcp.py`. Le matcher de l'agent est un
+    # `fullmatch` : sans `.+$`, `^mcp__rea__` ne couvrait aucun outil réel.
+    - matcher: "^mcp__(rea|hermes_ollama)__.+$"
+      command: "python -m config.hooks.chemins_hote_mcp"
+      timeout: 5
+      fail_closed: true
+
+# 2026-10-21 : l'arrêt dur des boucles d'outils, éteint par défaut en ACP
+# (« interactive cli/tui/desktop/acp stay warning-only »). Une mission est
+# lancée sans personne devant l'écran pour dire /stop : sans lui, un modèle qui
+# rejoue le même appel en échec ne s'arrête qu'au plafond d'itérations. Les
+# seuils restent ceux de l'agent (5 rejeux à l'identique, 8 échecs du même
+# outil, 5 appels sans progrès) ; `terminal` y est toléré hors rejeu exact,
+# parce qu'un test rouge est un résultat de travail — d'où le choix de ne pas
+# bâtir une garde à nous : celle de l'agent connaît déjà cette nuance.
+tool_loop_guardrails:
+  hard_stop_enabled: true
+
+# Le contexte des missions (2026-10-22). Rejeu fact_5fc1b42e3c38 : 188 compactions depuis le 23 septembre, 37
+# ratées, dont 20 `no_progress` (sept messages, 64 000 jetons, rien à résumer). Les trois réglages ci-dessous
+# viennent des mesures de cette nuit-là. Amendé le 2026-12-24 : ce texte disait le chat non touché, c'était faux — il part
+# du même profil. Le lanceur lui retire l'élagage (`lanceur_agent.profil_avec_pythonpath`, `chat=True`).
+skills:
+  # `agent-reach` (5 000 caractères) se chargeait en entier dans chaque session pour une recherche web que les
+  # rôles de la Factory n'ont pas à faire. L'agent le charge à la demande (`skill_view`).
+  # 2026-10-29 : `karpathy-guidelines` (2,5 ko, ~650 jetons) est le seul skill épinglé : réfléchir avant de coder,
+  # simplicité, changements chirurgicaux, objectifs vérifiables. Décision de l'opérateur ; il lui est retiré dès que la
+  # mesure d'une mission dit qu'il coûte plus qu'il ne rapporte. Aucun autre skill ne doit s'y ajouter sans mesure.
+  auto_load: [karpathy-guidelines]
+# 2026-12-24 : l'agent est livré en `smart` — devant une commande qu'il juge risquée, il interroge **le même modèle** pour
+# savoir s'il peut la lancer. Mesuré sur un mois : 22 questions, 20 679 jetons lus pour 88 écrits, et surtout la place
+# unique du serveur prise à la conversation, que le tour suivant relisait en entier (jusqu'à 330 s ; 78 minutes perdues
+# avec Tiel). C'était aussi un second avis à côté d'Aegis. En `manual`, la question part par ACP, et c'est la porte de
+# Hermes OS qui répond, sans modèle (`backend/security/acp_bridge.py`).
+approvals:
+  mode: manual
+compression:
+  # Élagage sans modèle des anciennes sorties d'outils : un `read_file` de 21 000 caractères relu ou périmé
+  # est remplacé par un résumé avant que la compaction (un appel au modèle) ne devienne nécessaire.
+  proactive_prune_tokens: 20000
+  proactive_prune_min_result_chars: 4000
+  proactive_prune_min_reclaim_tokens: 2048
+  # Vingt messages protégés dépassaient la taille d'une session de revue (7 messages) : la compaction
+  # n'avait alors rien à résumer et le tour partait en « compression temporarily paused ».
+  protect_last_n: 6
+
+# Plafond de sortie des outils (phase C de la Factory v4, 2026-11-14). Les valeurs par défaut de l'agent 0.23, écrites
+# ici pour être réglées par mesure et non supposées : terminal 50 000 octets, read_file 2 000 lignes de 2 000 caractères.
+# À l'essai au banc : 20 000 octets pour le terminal (une sortie de pytest ou de npm qui remplit la fenêtre d'un 64k).
+tool_output:
+  max_bytes: 50000
+  max_lines: 2000
+  max_line_length: 2000
+
+# Les sous-agents du chat (`delegate_task`) : LFM3-1.7B sur le processeur (2026-12-24, choix de l'opérateur). Hérité du parent, un
+# sous-agent attendait la seule place du modèle de la carte et chassait le contexte du chat. Le relais
+# (`backend/runtime/sous_agents.py`) ne lui laisse que cinq outils, sans écriture. Une place : un à la fois. Les rôles de l'Atelier
+# n'ont pas `delegate_task` (`factory/roles.py`).
+delegation:
+  provider: custom
+  model: lfm3-1.7b-agents
+  base_url: http://127.0.0.1:8000/api/v1/relais-agent/sous-agents/v1
+  api_key: local
+  api_mode: chat_completions
+  max_concurrent_children: 1
+  max_iterations: 15
+  max_spawn_depth: 1
+  # Un modèle éteint se dit : retomber sur celui de la carte rendrait le défaut invisible.
+  fallback_providers: []

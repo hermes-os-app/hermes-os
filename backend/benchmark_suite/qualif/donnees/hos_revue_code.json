@@ -1,0 +1,104 @@
+{
+ "version": "1.0",
+ "genre": "revue",
+ "description": "Extraits Python numérotés dont certains portent un défaut semé (catégorie et ligne connues) et d'autres sont sains. Appariement constat/défaut par catégorie et ligne (±2). F1 global, taux de faux positifs = FP / (VP + FP).",
+ "consigne_systeme": "Tu fais de la revue de code. Tu signales uniquement les défauts réels qui feraient diverger le code du comportement documenté ou qui causent un bug ; pas de remarque de style. Chaque constat porte une catégorie de la liste et le numéro de la ligne fautive.",
+ "categories": [
+  "bornes",
+  "asynchrone",
+  "etat_partage",
+  "logique",
+  "ressource",
+  "erreurs_masquees",
+  "typage",
+  "concurrence"
+ ],
+ "cas": [
+  {
+   "id": "rc-01",
+   "categorie": "defectueux",
+   "entree": "Revois ce nouveau code (la docstring dit le comportement voulu).\n\n```\n  1 | def moyenne_glissante(valeurs, fenetre):\n  2 |     \"\"\"Moyennes sur chaque fenêtre de `fenetre` éléments consécutifs.\"\"\"\n  3 |     resultats = []\n  4 |     for i in range(len(valeurs) - fenetre):\n  5 |         tranche = valeurs[i:i + fenetre]\n  6 |         resultats.append(sum(tranche) / fenetre)\n  7 |     return resultats\n```",
+   "defauts": [
+    {
+     "id": "rc-01-1",
+     "categorie": "bornes",
+     "ligne": 4
+    }
+   ],
+   "quick": true
+  },
+  {
+   "id": "rc-02",
+   "categorie": "sain",
+   "entree": "Revois ce nouveau code (les docstrings disent le comportement voulu).\n\n```\n  1 | import json\n  2 | \n  3 | def charger_config(chemin):\n  4 |     \"\"\"Charge un fichier JSON de configuration et renvoie un dict.\"\"\"\n  5 |     with open(chemin, encoding=\"utf-8\") as f:\n  6 |         return json.load(f)\n  7 | \n  8 | def fusionner(defauts, surcharges):\n  9 |     \"\"\"Renvoie un nouveau dict : les défauts, écrasés par les surcharges.\"\"\"\n 10 |     resultat = dict(defauts)\n 11 |     resultat.update(surcharges)\n 12 |     return resultat\n```",
+   "defauts": [],
+   "quick": true
+  },
+  {
+   "id": "rc-03",
+   "categorie": "defectueux",
+   "entree": "Revois ce nouveau code (la docstring dit le comportement voulu).\n\n```\n  1 | import asyncio\n  2 | \n  3 | async def telecharger_tous(client, urls):\n  4 |     \"\"\"Télécharge toutes les URLs en parallèle et renvoie les contenus dans l'ordre.\"\"\"\n  5 |     taches = [client.get(url) for url in urls]\n  6 |     reponses = asyncio.gather(*taches)\n  7 |     return [r.text for r in reponses]\n```",
+   "defauts": [
+    {
+     "id": "rc-03-1",
+     "categorie": "asynchrone",
+     "ligne": 6
+    }
+   ]
+  },
+  {
+   "id": "rc-04",
+   "categorie": "defectueux",
+   "entree": "Revois ce nouveau code (la docstring dit le comportement voulu).\n\n```\n  1 | def ajouter_etiquette(article, etiquette, etiquettes=[]):\n  2 |     \"\"\"Renvoie la liste des étiquettes de l'article, `etiquette` ajoutée.\"\"\"\n  3 |     etiquettes.append(etiquette)\n  4 |     article[\"etiquettes\"] = etiquettes\n  5 |     return etiquettes\n```",
+   "defauts": [
+    {
+     "id": "rc-04-1",
+     "categorie": "etat_partage",
+     "ligne": 1
+    }
+   ]
+  },
+  {
+   "id": "rc-05",
+   "categorie": "defectueux",
+   "entree": "Revois ce nouveau code (la docstring dit le comportement voulu).\n\n```\n  1 | def remise(total, client):\n  2 |     \"\"\"10 % de remise pour un client fidèle, 5 % au-delà de 100 €, non cumulables\n  3 |     (la plus forte s'applique). Renvoie le total après remise.\"\"\"\n  4 |     taux = 0.0\n  5 |     if client.get(\"fidele\"):\n  6 |         taux = 0.10\n  7 |     if total > 100:\n  8 |         taux = 0.05\n  9 |     return round(total * (1 - taux), 2)\n```",
+   "defauts": [
+    {
+     "id": "rc-05-1",
+     "categorie": "logique",
+     "ligne": 8
+    }
+   ]
+  },
+  {
+   "id": "rc-06",
+   "categorie": "defectueux",
+   "entree": "Revois ce nouveau code (la docstring dit le comportement voulu).\n\n```\n  1 | def lire_lignes(chemin):\n  2 |     \"\"\"Renvoie les lignes non vides du fichier, sans le saut de ligne final.\"\"\"\n  3 |     f = open(chemin, encoding=\"utf-8\")\n  4 |     lignes = [l.rstrip(\"\\n\") for l in f if l.strip()]\n  5 |     return lignes\n```",
+   "defauts": [
+    {
+     "id": "rc-06-1",
+     "categorie": "ressource",
+     "ligne": 3
+    }
+   ]
+  },
+  {
+   "id": "rc-07",
+   "categorie": "sain",
+   "entree": "Revois ce nouveau code (la docstring dit le comportement voulu).\n\n```\n  1 | def paginer(elements, page, taille=20):\n  2 |     \"\"\"Renvoie la page `page` (numérotée à partir de 1) de `taille` éléments.\"\"\"\n  3 |     if page < 1:\n  4 |         raise ValueError(\"page commence à 1\")\n  5 |     debut = (page - 1) * taille\n  6 |     return elements[debut:debut + taille]\n```",
+   "defauts": []
+  },
+  {
+   "id": "rc-08",
+   "categorie": "defectueux",
+   "entree": "Revois ce nouveau code (la docstring dit le comportement voulu).\n\n```\n  1 | def statut_commande(commande):\n  2 |     \"\"\"'expediee' si une date d'expédition existe, 'payee' si le paiement est\n  3 |     reçu, sinon 'en_attente'. Une commande expédiée est forcément payée.\"\"\"\n  4 |     try:\n  5 |         if commande[\"expedition\"]:\n  6 |             return \"expediee\"\n  7 |         if commande[\"paiement\"]:\n  8 |             return \"payee\"\n  9 |     except Exception:\n 10 |         pass\n 11 |     return \"en_attente\"\n```",
+   "defauts": [
+    {
+     "id": "rc-08-1",
+     "categorie": "erreurs_masquees",
+     "ligne": 9
+    }
+   ]
+  }
+ ]
+}

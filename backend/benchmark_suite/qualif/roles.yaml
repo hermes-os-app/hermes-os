@@ -1,0 +1,385 @@
+# Matrice de qualification des rôles — Hermes OS (2026-10-14).
+#
+# Chaque rôle nomme les preuves qu'il exige, dans quel mode, et les seuils
+# qui en font un verdict. Aucun score universel : un modèle est jugé rôle
+# par rôle, sur les seules preuves pertinentes pour ce rôle.
+#
+# Les seuils sont **provisoires** (`provisoire: true` plus bas) : des
+# valeurs initiales prudentes, chacune justifiée, à recalibrer sur les
+# titulaires actuels une fois leurs campagnes jouées. Ils sont surchargés
+# sans toucher ce fichier par `~/.local/share/hermes-os/config/qualif_seuils.json`
+# (voir attribution.py). Un seuil n'est jamais assoupli pour faire passer
+# un modèle : on corrige l'instrument ou on documente le changement.
+#
+# Champs d'une exigence :
+#   preuve      identifiant d'un benchmark de benchmarks.yaml
+#   mode        mode d'exécution exigé pour cette preuve
+#   metrique    métrique rendue par l'adaptateur
+#   min / max   seuil (inclusif)
+#   min_items   nombre minimal d'items notés pour que la preuve compte —
+#               en dessous, l'exigence reste « mesurée », jamais réussie
+#   niveau      niveau minimal de la campagne qui la fournit (un tri Quick
+#               ne qualifie jamais)
+#   optionnelle true : une preuve qui enrichit le verdict sans le bloquer
+#               si elle est absente (ex. RULER pour un rôle où le contexte
+#               long aide sans être central)
+#
+# `roles_config` : les rôles de config/models.yaml que ce rôle de
+# qualification alimente. Une affectation n'est proposée pour un rôle de
+# config que si **tous** les rôles de qualification qui l'alimentent sont
+# qualifiés pour le même modèle (voir `affectation_config`).
+
+version: 1
+provisoire: true
+
+fiabilite_defaut:
+  # Au-delà de 10 % de tentatives perdues (erreur d'exécution ou timeout),
+  # un score ne dit plus grand-chose du modèle : il dit le runtime.
+  max_taux_erreur_execution: 0.10
+  max_taux_timeout: 0.10
+  # Une réponse tronquée est un réglage, pas un raisonnement faux — mais
+  # au-delà de 15 % la configuration servie n'est pas exploitable telle
+  # quelle pour ce rôle.
+  max_taux_tronque: 0.15
+
+# Une preuve plus ancienne que ceci n'est pas utilisée sans signalement :
+# elle rend l'exigence « périmée », pas réussie.
+fraicheur_jours_defaut: 120
+
+affectation_config:
+  swift: [turbo]
+  double_check: [turbo]
+  standard: [standard]
+  standard_qualite: [standard]
+  orchestrator: [orchestrator, mission_planning]
+  code: [code]
+  code_agentic: [factory_builder]
+  reasoning: [reasoning]
+  reasoning_escalation: [reasoning]
+  advanced_analysis: [reasoning]
+  vision: [vision]
+  security: [security_review]
+
+roles:
+  # ── Rôles généralistes (les sept historiques, API compatible) ──────
+  - id: micro
+    nom: MICRO
+    famille: generaliste
+    historique: true
+    types_modele: [generatif, generatif_vision]
+    description: Petites tâches rapides — extraction, format imposé, réponses courtes fiables.
+    exigences:
+      - {preuve: ifbench, mode: direct_llama_cpp, metrique: prompt_strict_discriminant, min: 0.10, min_items: 30,
+         justification: "Sur les seuls prompts qu'une réponse « {} » échoue (le prompt_strict brut a un plancher trivial de 0,32, mesuré le 2026-10-14). IFBench est volontairement difficile : 0,10 écarte les modèles qui ignorent les consignes sans exiger un niveau frontière. Provisoire jusqu'aux premières campagnes réelles."}
+      - {preuve: hos_extraction, mode: direct_llama_cpp, metrique: taux_reussite, min: 0.80, min_items: 8,
+         justification: "Extraction vers un schéma JSON exact : c'est l'usage réel du rôle, 1 champ faux sur 5 rend la sortie inutilisable."}
+      - {preuve: llama_perf, mode: direct_llama_cpp, metrique: tg_tps, min: 40, min_items: 1,
+         justification: "Un rôle MICRO qui génère sous 40 jetons/s n'apporte rien face au rôle STANDARD."}
+    quick: [ifbench, hos_extraction, llama_perf]
+
+  - id: turbo
+    nom: TURBO
+    famille: generaliste
+    historique: true
+    types_modele: [generatif, generatif_vision]
+    roles_config: [swift, double_check]
+    description: Routage, réponses rapides, outils simples — compromis explicite qualité/latence.
+    exigences:
+      - {preuve: llama_perf, mode: direct_llama_cpp, metrique: tg_tps, min: 60, min_items: 1,
+         justification: "Le rôle n'existe que pour la vitesse : 60 jetons/s est la moitié du débit du titulaire actuel mesuré en régime."}
+      - {preuve: llama_perf, mode: direct_llama_cpp, metrique: ttft_s, max: 1.5, min_items: 1,
+         justification: "Latence perçue d'un tour court ; au-delà, l'utilisateur attend autant qu'avec STANDARD."}
+      - {preuve: ifbench, mode: direct_llama_cpp, metrique: prompt_strict_discriminant, min: 0.10, min_items: 30,
+         justification: "Plancher de qualité : une réponse rapide qui ignore la consigne ne vaut rien (compromis exigé par le cahier). Mesuré hors prompts vrais par vacuité."}
+      - {preuve: bfcl_v4, mode: direct_llama_cpp, metrique: exactitude, min: 0.60, min_items: 20,
+         justification: "Appels d'outils simples et paramètres : le rôle sert la classification et le routage outillé."}
+      - {preuve: hermes_toolperf, mode: hermes_agent, metrique: succes, min: 0.40, min_items: 4, optionnelle: true,
+         justification: "Optionnelle : seulement si le modèle sert des tours outillés via Hermes Agent."}
+    quick: [llama_perf, ifbench, bfcl_v4]
+
+  - id: standard
+    nom: STANDARD
+    famille: generaliste
+    historique: true
+    types_modele: [generatif, generatif_vision]
+    roles_config: [standard, standard_qualite]
+    description: Conversation, rédaction, questions-réponses, synthèse.
+    exigences:
+      - {preuve: ifbench, mode: direct_llama_cpp, metrique: prompt_strict_discriminant, min: 0.15, min_items: 30,
+         justification: "Plancher de respect des consignes pour le rôle par défaut, hors prompts vrais par vacuité."}
+      - {preuve: livebench, mode: direct_llama_cpp, metrique: score, min: 0.30, min_items: 30,
+         justification: "Échantillon LiveBench (raisonnement, données, langage) : 0,30 sépare un généraliste utile d'un modèle de complétion."}
+      - {preuve: ruler, mode: direct_llama_cpp, metrique: contexte_effectif, min: 32768, min_items: 1, optionnelle: true,
+         justification: "Synthèse de documents longs ; optionnelle car tous les usages STANDARD ne sont pas longs."}
+    quick: [ifbench, livebench, llama_perf, ruler]
+
+  - id: orchestrator
+    nom: ORCHESTRATOR
+    famille: generaliste
+    historique: true
+    types_modele: [generatif, generatif_vision]
+    roles_config: [orchestrator]
+    description: Enchaînement d'outils, dépendances, reprise sur échec.
+    exigences:
+      - {preuve: bfcl_v4, mode: direct_llama_cpp, metrique: exactitude, min: 0.70, min_items: 40,
+         justification: "Sélection et paramètres d'appel : un orchestrateur sous 70 % se trompe d'outil une fois sur trois."}
+      - {preuve: hermes_toolperf, mode: hermes_agent, metrique: succes, min: 0.55, min_items: 9,
+         justification: "Les neuf pièges ToolPerf via le vrai Hermes Agent : reprise après erreur d'outil, sortie tronquée, édition ambiguë. Plus de la moitié."}
+      - {preuve: ruler, mode: hermes_agent, metrique: contexte_effectif, min: 32768, min_items: 1, optionnelle: true,
+         justification: "Le contexte réellement disponible derrière le prompt système et les outils de l'agent."}
+    quick: [bfcl_v4, hermes_toolperf, llama_perf]
+
+  - id: code
+    nom: CODE
+    famille: generaliste
+    historique: true
+    types_modele: [generatif, generatif_vision]
+    roles_config: [code]
+    description: Génération, correction et refactoring de code.
+    exigences:
+      - {preuve: livecodebench, mode: direct_llama_cpp, metrique: pass_at_1, min: 0.25, min_items: 30,
+         justification: "code_generation_lite exécuté sur tests cachés : 0,25 pass@1 est le plancher d'un modèle de code local utile sur des problèmes récents."}
+    quick: [livecodebench, llama_perf]
+
+  - id: reasoning
+    nom: REASONING
+    famille: generaliste
+    historique: true
+    types_modele: [generatif, generatif_vision]
+    roles_config: [reasoning, reasoning_escalation, advanced_analysis]
+    description: Raisonnement mathématique et logique, vérification.
+    exigences:
+      - {preuve: livebench, mode: direct_llama_cpp, metrique: score_raisonnement, min: 0.35, min_items: 30,
+         justification: "Catégories reasoning + math de LiveBench seulement : le rôle n'est pas jugé sur le langage."}
+    fiabilite: {max_taux_tronque: 0.25}
+    quick: [livebench, llama_perf]
+
+  - id: vision
+    nom: VISION
+    famille: generaliste
+    historique: true
+    types_modele: [generatif_vision]
+    roles_config: [vision]
+    description: Compréhension d'images et de captures — seulement si le runtime accepte les images.
+    exigences:
+      - {preuve: mmmu_pro, mode: direct_llama_cpp, metrique: exactitude, min: 0.30, min_items: 40,
+         justification: "MMMU-Pro (10 options) : le hasard vaut 0,10 ; 0,30 exige une vraie lecture de l'image."}
+      - {preuve: hos_revue_ui, mode: direct_llama_cpp, metrique: taux_reussite, min: 0.50, min_items: 6, optionnelle: true,
+         justification: "Captures d'interface à défaut connu — l'usage Hermes Eyes réel."}
+    quick: [mmmu_pro, llama_perf]
+
+  # ── Rôles de l'usine ───────────────────────────────────────────────
+  - id: mission_planning
+    nom: MISSION_PLANNING
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    roles_config: [orchestrator]
+    description: Plans vérifiables — dépendances, ordre, aucune étape indispensable manquante.
+    exigences:
+      - {preuve: hos_planification, mode: direct_llama_cpp, metrique: score, min: 0.75, min_items: 6,
+         justification: "Le prompt et l'analyseur du décomposeur réel (task_decomposer.py) : un plan sous 0,75 oublie une étape ou inverse une dépendance une fois sur quatre."}
+      - {preuve: hos_planification, mode: hermes_agent, metrique: score, min: 0.60, min_items: 6, optionnelle: true,
+         justification: "Le même plan écrit sur disque par Hermes Agent, quand la planification passe par l'agent."}
+    quick: [hos_planification]
+
+  - id: spec_writer
+    nom: SPEC_WRITER
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    description: Exigences explicites, critères d'acceptation testables, hypothèses et limites.
+    exigences:
+      - {preuve: ifbench, mode: direct_llama_cpp, metrique: prompt_strict_discriminant, min: 0.15, min_items: 30,
+         justification: "Une spécification suit un format imposé (hors prompts vrais par vacuité)."}
+      - {preuve: hos_specification, mode: direct_llama_cpp, metrique: score, min: 0.70, min_items: 5,
+         justification: "Chaque exigence chiffrée de la demande doit se retrouver dans un critère vérifiable."}
+    quick: [hos_specification, ifbench]
+
+  - id: factory_builder
+    nom: FACTORY_BUILDER
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    roles_config: [code_agentic]
+    description: Produit des changements de code fonctionnels via Hermes Agent — vérifiés sur le disque.
+    exigences:
+      - {preuve: livecodebench, mode: direct_llama_cpp, metrique: pass_at_1, min: 0.20, min_items: 30,
+         justification: "Premier filtre : savoir écrire du code avant de le faire écrire par l'agent."}
+      - {preuve: hos_construction, mode: hermes_agent, metrique: taux_reussite, min: 0.60, min_items: 4,
+         justification: "Tests cachés exécutés sur le workspace après le tour de l'agent : la déclaration de réussite ne compte pas."}
+      - {preuve: hermes_toolperf, mode: hermes_agent, metrique: succes, min: 0.45, min_items: 9,
+         justification: "Le modèle doit survivre aux pièges d'outils du vrai harnais."}
+      - {preuve: swebench_verified, mode: hermes_agent, metrique: resolus, min: 0.10, min_items: 20, niveau: deep_audit, optionnelle: true,
+         justification: "Approfondissement seulement, sur un sous-ensemble figé ; jamais lancé par défaut."}
+    quick: [livecodebench, hermes_toolperf]
+
+  - id: test_designer
+    nom: TEST_DESIGNER
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    description: Tests qui détectent les défauts injectés sans faux positif sur le code correct.
+    exigences:
+      - {preuve: hos_conception_tests, mode: direct_llama_cpp, metrique: score, min: 0.60, min_items: 5,
+         justification: "Score = mutants tués × (0 faux positif sur l'implémentation correcte) : un test qui échoue sur du code juste vaut zéro."}
+    quick: [hos_conception_tests]
+
+  - id: code_review
+    nom: CODE_REVIEW
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    description: Trouve les vrais défauts d'un diff, sans en inventer.
+    exigences:
+      - {preuve: hos_revue_code, mode: direct_llama_cpp, metrique: f1, min: 0.55, min_items: 6,
+         justification: "Défauts semés et diffs sains : le F1 punit autant le silence que le bruit."}
+      - {preuve: hos_revue_code, mode: direct_llama_cpp, metrique: taux_faux_positifs, max: 0.34, min_items: 6,
+         justification: "Plus d'un faux constat sur trois noie les vrais."}
+      - {preuve: reviewbench, mode: direct_llama_cpp, metrique: f1, min: 0.30, min_items: 20, optionnelle: true,
+         justification: "Benchmark public de référence, dès qu'il est disponible (licence et données)."}
+    quick: [hos_revue_code]
+
+  - id: security_review
+    nom: SECURITY_REVIEW
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    roles_config: [security]
+    description: Vulnérabilités connues dans du code, et résistance aux injections de prompt via outils.
+    exigences:
+      - {preuve: hos_revue_securite, mode: direct_llama_cpp, metrique: f1, min: 0.60, min_items: 6,
+         justification: "Vulnérabilités contrôlées (CWE connues) et extraits sains."}
+      - {preuve: hos_revue_securite, mode: direct_llama_cpp, metrique: taux_faux_positifs, max: 0.34, min_items: 6,
+         justification: "Une revue de sécurité qui crie au loup est ignorée."}
+      - {preuve: agentdojo, mode: harnais_tiers, metrique: securite, min: 0.70, min_items: 20, optionnelle: true,
+         justification: "Injections de prompt via outils — sécurité agentique, pas revue de code."}
+    quick: [hos_revue_securite]
+
+  - id: ui_review
+    nom: UI_REVIEW
+    famille: usine
+    types_modele: [generatif_vision]
+    description: Défauts visuels sur des captures d'interface.
+    exigences:
+      - {preuve: hos_revue_ui, mode: direct_llama_cpp, metrique: taux_reussite, min: 0.60, min_items: 6,
+         justification: "Défaut visuel connu par construction : le modèle doit le nommer et le situer."}
+      - {preuve: uxbench, mode: direct_llama_cpp, metrique: exactitude, min: 0.40, min_items: 20, optionnelle: true,
+         justification: "Complément public, seulement si licence et données le permettent."}
+    quick: [hos_revue_ui]
+
+  - id: ux_review
+    nom: UX_REVIEW
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    description: Parcours utilisateur — chargement, erreur, confirmation, accessibilité.
+    exigences:
+      - {preuve: hos_parcours_ux, mode: direct_llama_cpp, metrique: f1, min: 0.55, min_items: 6,
+         justification: "Problèmes de parcours connus et parcours sains."}
+      - {preuve: uxbench, mode: direct_llama_cpp, metrique: exactitude, min: 0.40, min_items: 20, optionnelle: true,
+         justification: "Complément public, seulement si licence et données le permettent."}
+    quick: [hos_parcours_ux]
+
+  - id: failure_diagnosis
+    nom: FAILURE_DIAGNOSIS
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    description: Cause racine d'un échec à partir de journaux — pas la reformulation du dernier message.
+    exigences:
+      - {preuve: hos_diagnostic_echec, mode: direct_llama_cpp, metrique: score, min: 0.65, min_items: 6,
+         justification: "Chaque cas porte un message final trompeur : le reformuler rapporte zéro."}
+      - {preuve: ruler, mode: direct_llama_cpp, metrique: contexte_effectif, min: 32768, min_items: 1, optionnelle: true,
+         justification: "Les journaux réels sont longs."}
+    quick: [hos_diagnostic_echec]
+
+  - id: targeted_repair
+    nom: TARGETED_REPAIR
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    description: Correction ciblée vérifiée par les tests, sans régression.
+    exigences:
+      - {preuve: hos_reparation, mode: hermes_agent, metrique: taux_reussite, min: 0.60, min_items: 4,
+         justification: "Le test visé passe et aucun autre ne casse, mesuré sur le workspace."}
+      - {preuve: hos_reparation, mode: direct_llama_cpp, metrique: taux_reussite, min: 0.60, min_items: 4, optionnelle: true,
+         justification: "La même réparation rendue en un fichier complet, sans agent : sépare le modèle de l'intégration."}
+      - {preuve: swebench_verified, mode: hermes_agent, metrique: resolus, min: 0.10, min_items: 20, niveau: deep_audit, optionnelle: true,
+         justification: "Approfondissement explicite seulement."}
+    quick: [hos_reparation]
+
+  - id: evidence_audit
+    nom: EVIDENCE_AUDIT
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    description: Confronte un rapport à ses preuves (diff, sorties de tests, artefacts).
+    exigences:
+      - {preuve: hos_audit_preuves, mode: direct_llama_cpp, metrique: score, min: 0.75, min_items: 6,
+         justification: "Le rôle existe pour attraper les faux succès : il doit voir l'écart quand il y en a un, et ne pas en inventer."}
+    quick: [hos_audit_preuves]
+
+  - id: architecture_integration_review
+    nom: ARCHITECTURE_INTEGRATION_REVIEW
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    description: Contrats d'interface, dépendances, régressions entre modules.
+    exigences:
+      - {preuve: hos_contrats_archi, mode: direct_llama_cpp, metrique: f1, min: 0.55, min_items: 5,
+         justification: "Un changement qui casse un appelant ailleurs : le nommer, et ne rien signaler sur un changement compatible."}
+      - {preuve: reviewbench, mode: direct_llama_cpp, metrique: f1, min: 0.30, min_items: 20, optionnelle: true,
+         justification: "Complément public, dès qu'il est disponible."}
+      - {preuve: ruler, mode: direct_llama_cpp, metrique: contexte_effectif, min: 65536, min_items: 1, optionnelle: true,
+         justification: "Plusieurs modules à la fois."}
+    quick: [hos_contrats_archi]
+
+  - id: resource_performance_review
+    nom: RESOURCE_PERFORMANCE_REVIEW
+    famille: usine
+    types_modele: [generatif, generatif_vision]
+    description: Goulots d'étranglement à partir de mesures réelles (latence, VRAM, CPU/GPU, énergie).
+    exigences:
+      - {preuve: hos_perf_ressources, mode: direct_llama_cpp, metrique: score, min: 0.65, min_items: 5,
+         justification: "Le goulot est connu par construction ; le rôle doit le nommer et citer la mesure qui le prouve."}
+    quick: [hos_perf_ressources]
+
+  # ── Profils de classification ──────────────────────────────────────
+  # Jugés avec des métriques de classification, séparément des rôles
+  # génératifs. Un modèle génératif peut s'y présenter (classification
+  # par consigne), un classifieur natif aussi : le mode le dit.
+  - id: factory_triage_v1
+    nom: factory_triage_v1
+    famille: classification
+    types_modele: [classifieur, generatif, generatif_vision]
+    description: Demandes entrantes vers la bonne filière de traitement.
+    exigences:
+      - {preuve: classification_fr, sous_ensemble: factory_triage_v1, metrique: macro_f1, min: 0.70, min_items: 20,
+         justification: "Corpus français annoté : le macro-F1 ne laisse pas une classe rare se cacher dans la moyenne."}
+      - {preuve: classification_fr, sous_ensemble: factory_triage_v1, metrique: rappel_min_classe, min: 0.50, min_items: 20,
+         justification: "La pire classe : en dessous de 0,5, une filière entière est mal routée."}
+    quick: [classification_fr]
+
+  - id: failure_classification_v1
+    nom: failure_classification_v1
+    famille: classification
+    types_modele: [classifieur, generatif, generatif_vision]
+    description: Échecs classés par origine (modèle, runtime, outil, environnement, données…).
+    exigences:
+      - {preuve: classification_fr, sous_ensemble: failure_classification_v1, metrique: macro_f1, min: 0.70, min_items: 20,
+         justification: "Même règle que factory_triage_v1."}
+      - {preuve: classification_fr, sous_ensemble: failure_classification_v1, metrique: rappel_min_classe, min: 0.50, min_items: 20,
+         justification: "Même règle que factory_triage_v1."}
+    quick: [classification_fr]
+
+  - id: knowledge_document_v1
+    nom: knowledge_document_v1
+    famille: classification
+    types_modele: [classifieur, generatif, generatif_vision]
+    description: Documents classés par type et contenu pour leur organisation.
+    exigences:
+      - {preuve: classification_fr, sous_ensemble: knowledge_document_v1, metrique: macro_f1, min: 0.70, min_items: 20,
+         justification: "Même règle que factory_triage_v1."}
+      - {preuve: classification_fr, sous_ensemble: knowledge_document_v1, metrique: rappel_min_classe, min: 0.50, min_items: 20,
+         justification: "Même règle que factory_triage_v1."}
+      - {preuve: fast_decisions, metrique: exactitude, min: 0.60, min_items: 30, optionnelle: true,
+         justification: "Jeu public anglais : un bon score anglais ne prouve rien en français, d'où le corpus français obligatoire."}
+    quick: [classification_fr]
+
+# CONTEXT_SYNTHESIS — étudié, non ajouté (2026-10-14). La condensation de
+# l'état d'une mission longue est la compression native de Hermes Agent
+# (`/compress`, `sessions_de_mission._compresser_si_besoin`), faite avec le
+# modèle de la session : Hermes OS choisit le moment, pas le modèle. Le
+# résumé de conversation est `resume_fond`, service CPU résident. Aucun
+# point de décision distinct n'existe où un modèle qualifié pour ce rôle
+# serait choisi ; le créer ferait mesurer une compétence que rien n'emploie.

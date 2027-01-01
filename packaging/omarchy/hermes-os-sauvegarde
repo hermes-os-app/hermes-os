@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# La copie hebdomadaire de l'état de Hermes OS, puis l'essai de restauration s'il est dû (backend/sauvegardes/copie.py).
+# Hors du backend : une sauvegarde doit se faire même quand Hermes OS est arrêté.
+set -euo pipefail
+
+SOURCE="$(readlink -f "${BASH_SOURCE[0]}")"
+ROOT="${HERMES_OS_ROOT:-$(cd "$(dirname "$SOURCE")/../.." && pwd)}"
+cd "$ROOT"
+exec "${HERMES_PYTHON:-$ROOT/.venv/bin/python}" -m backend.sauvegardes "$@"

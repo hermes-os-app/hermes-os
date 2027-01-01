@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Résumé de conversation et souvenirs tirés du chat, sur le processeur (-ngl 0 -dev none), hors de la rotation à un seul
+# modèle de LlamaServerManager (port 8090) : un travail de fond ne doit jamais évincer le modèle de la conversation.
+# Appelants : backend/conversation/resume_fond.py et backend/memory/extraction_faits.py.
+#
+# Le modèle est LFM3-1.7B depuis le 2026-12-23. Le précédent, LFM2.5-2.6B, avait été supprimé du disque le 2026-10-31
+# avec ses tâches : le lanceur visait un fichier absent. Mesures : experiments/resume-lfm3/.
+#
+# Threads : la bande passante mémoire plafonne la génération dès 6 (i5-13500) ; 8 retenus, les autres restent libres.
+# `--reasoning-budget 0` est indispensable : sans lui le modèle raisonne et ne rend aucun résumé.
+# `--cache-ram 0` : par défaut llama-server garde jusqu'à 8 Gio d'anciens contextes, pour un service qui n'en relit aucun.
+# `-c 65536` (2026-12-24) : le même modèle sert les sous-agents (`backend/runtime/sous_agents.py`), et Hermes Agent refuse un modèle
+# servi sous 64 000 jetons. Rien n'est réservé sur la carte.
+set -euo pipefail
+
+BINAIRE="${HERMES_LLAMACPP_BINARY:-/usr/bin/llama-server}"
+GGUF="${HERMES_RESUME_GGUF:-${HERMES_LLAMACPP_GGUF_DIR:-$HOME/AI/Models/GGUF}/LFM3-1.7B-Q8_0.gguf}"
+HOTE="${HERMES_RESUME_HOST:-127.0.0.1}"
+PORT="${HERMES_RESUME_PORT_INTERNE:-${HERMES_RESUME_PORT:-8096}}"
+THREADS="${HERMES_RESUME_THREADS:-8}"
+THREADS_LOT="${HERMES_RESUME_THREADS_BATCH:-20}"
+
+if [[ ! -x "$BINAIRE" ]]; then
+  echo "Hermes OS Résumé: binaire llama-server absent ($BINAIRE)" >&2
+  exit 1
+fi
+if [[ ! -f "$GGUF" ]]; then
+  echo "Hermes OS Résumé: GGUF absent ($GGUF) — python -m installer le retélécharge" >&2
+  exit 1
+fi
+
+exec "$BINAIRE" -m "$GGUF" \
+  -ngl 0 -dev none -t "$THREADS" -tb "$THREADS_LOT" -fa on \
+  -np 1 -c 65536 --reasoning-budget 0 --cache-ram 0 \
+  --host "$HOTE" --port "$PORT"

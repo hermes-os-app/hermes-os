@@ -1,0 +1,11 @@
+[Unit]
+Description=Hermes OS : copie de la semaine sur un autre disque, et essai mensuel de restauration
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=%h/.local/bin/hermes-os-sauvegarde
+# Un travail de fond cède le processeur et le disque ; plafonné, il ne pousse pas les autres programmes dans le zram.
+Nice=10
+IOSchedulingClass=idle
+MemoryHigh=2G

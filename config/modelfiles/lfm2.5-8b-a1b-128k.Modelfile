@@ -1,0 +1,50 @@
+# lfm2.5-8b-a1b-128k — role fast agent / tools / routing (swift, double_check).
+# Remplace lfm2.5-2.6b-125k comme role assigne dans config/models.yaml
+# (2026-09-17). lfm2.5-2.6b-125k n'etait de toute facon plus installe sur
+# cette machine au moment de cette campagne (voir docs/model-selection.md,
+# meme campagne) — `swift` et `double_check` pointaient sur un tag absent.
+#
+# Base : LiquidAI/LFM2.5-8B-A1B-GGUF, architecture `lfm2moe` (hybride
+# convolution+attention, MoE 32 experts / 4 actifs, 8,47 Md de parametres
+# totaux mais **1,5 Md actifs par token** — c'est ce qui le rend rapide
+# malgre sa taille totale superieure a l'ancien lfm2.5-2.6b). Contexte
+# natif 128000. Quantification Q8_0 — 9 Gio sur le disque.
+#
+#   ollama pull hf.co/LiquidAI/LFM2.5-8B-A1B-GGUF:Q8_0
+#   ollama create lfm2.5-8b-a1b-128k -f config/modelfiles/lfm2.5-8b-a1b-128k.Modelfile
+#
+# ## Le palier retenu, mesure sur cette machine (RX 6800, 15,98 Gio)
+#
+#   65536   : 10,34 Gio totale, 0 % deport CPU, 167,4 tok/s
+#   131072  : 11,28 Gio totale, 0 % deport CPU, 166,4 tok/s   <- retenu
+#             (servi a 128000, le plafond architectural reel du modele —
+#             Ollama rabote silencieusement la demande de 131072)
+#
+# Le modele tient a 0 % de deport jusqu'a son plafond natif : contrairement
+# a Ornith 1.5 ou Qwen3-VL, aucun palier demande n'a debordé ici. C'est la
+# consequence directe du MoE a 1,5 Md de parametres actifs — le cache KV
+# grossit avec le contexte comme pour tout modele, mais les poids actifs
+# geles en VRAM restent legers.
+#
+# Pas de RENDERER/PARSER explicites : `tools`/`thinking` sont deja
+# declares par le GGUF ; le round-trip d'outils fonctionne sans template
+# Modelfile ici (verifie par le banc agentique, voir docs/model-selection.md).
+#
+# ## DSpark : decodage speculatif (2026-09-17)
+#
+# Ollama 0.33.3 supporte reellement le decodage speculatif via une
+# directive `DRAFT` de Modelfile (confirme par les chaines du binaire —
+# `--spec-draft-model`, `Loaded draft model`, `dflash mask token...` — et
+# par `ollama create --help`, qui expose `--draft-quantize`). Le modele
+# brouillon officiel de ce modele cible existe :
+# `LiquidAI/LFM2.5-8B-A1B-DSpark-GGUF`, architecture dediee `dflash`,
+# 328 M de parametres, 356 Mio en Q8_0.
+#
+#   ollama pull hf.co/LiquidAI/LFM2.5-8B-A1B-DSpark-GGUF:Q8_0
+#
+# Voir docs/model-selection.md pour le resultat reel du branchement (test
+# effectue apres le gel de ce tag) : succes, echec, ou limite rencontree.
+
+FROM hf.co/LiquidAI/LFM2.5-8B-A1B-GGUF:Q8_0
+
+PARAMETER num_ctx 131072

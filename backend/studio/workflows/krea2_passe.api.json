@@ -1,0 +1,227 @@
+{
+ "p_prompt": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": ""
+  },
+  "_meta": {
+   "title": "$prompt"
+  }
+ },
+ "p_prefixe": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": "Studio-sans-projet/krea/passe"
+  },
+  "_meta": {
+   "title": "$prefixe"
+  }
+ },
+ "unet": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "KreaNoct_V6_int8_convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "attn": {
+  "class_type": "RDNA2Attention",
+  "inputs": {
+   "model": [
+    "unet",
+    0
+   ],
+   "backend": "hip",
+   "transpose_weights": false,
+   "int8_gemm": true,
+   "fused_norm": false,
+   "fused_swiglu": false
+  }
+ },
+ "clip": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_4b_krea2_abliterated_bf16.safetensors",
+   "type": "krea2",
+   "device": "default"
+  }
+ },
+ "vae": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "qwen_image_vae.safetensors"
+  }
+ },
+ "image": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": ""
+  },
+  "_meta": {
+   "title": "$image"
+  }
+ },
+ "taille": {
+  "class_type": "GetImageSize",
+  "inputs": {
+   "image": [
+    "image",
+    0
+   ]
+  }
+ },
+ "negpip": {
+  "class_type": "ApplyKrea2NegPiP",
+  "inputs": {
+   "model": [
+    "attn",
+    0
+   ],
+   "clip": [
+    "clip",
+    0
+   ],
+   "value_strength": 1.0,
+   "patch_txtfusion_refiners": false,
+   "block_start": 0,
+   "block_end": 27,
+   "block_stride": 1,
+   "debug": "off"
+  }
+ },
+ "enhancer": {
+  "class_type": "ComfyUI-Krea2T-Enhancer",
+  "inputs": {
+   "model": [
+    "negpip",
+    0
+   ],
+   "enabled": true,
+   "strength": 0.25,
+   "debug": false
+  }
+ },
+ "shift": {
+  "class_type": "ModelSamplingFlux",
+  "inputs": {
+   "model": [
+    "enhancer",
+    0
+   ],
+   "max_shift": 1.23,
+   "base_shift": 1.0,
+   "width": [
+    "taille",
+    0
+   ],
+   "height": [
+    "taille",
+    1
+   ]
+  }
+ },
+ "cfg": {
+  "class_type": "CFGOverride",
+  "inputs": {
+   "model": [
+    "shift",
+    0
+   ],
+   "cfg": 1.0,
+   "start_percent": 0.05,
+   "end_percent": 1.0
+  }
+ },
+ "pos": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": [
+    "p_prompt",
+    0
+   ],
+   "clip": [
+    "negpip",
+    1
+   ]
+  }
+ },
+ "neg": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "pos",
+    0
+   ]
+  }
+ },
+ "lat": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "image",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "passe": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "cfg",
+    0
+   ],
+   "seed": 9101,
+   "steps": 12,
+   "cfg": 1.0,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "denoise": 0.3,
+   "positive": [
+    "pos",
+    0
+   ],
+   "negative": [
+    "neg",
+    0
+   ],
+   "latent_image": [
+    "lat",
+    0
+   ]
+  }
+ },
+ "dec": {
+  "class_type": "VAEDecodeTiled",
+  "inputs": {
+   "samples": [
+    "passe",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ],
+   "tile_size": 512,
+   "overlap": 64,
+   "temporal_size": 64,
+   "temporal_overlap": 8
+  }
+ },
+ "sortie": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "dec",
+    0
+   ],
+   "filename_prefix": [
+    "p_prefixe",
+    0
+   ]
+  }
+ }
+}

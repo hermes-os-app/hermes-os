@@ -1,0 +1,13 @@
+# Le port du résumé de fond, sur le modèle de l'embedding (2026-12-23). Résident, le service tenait ~2,7 Gio toute la
+# journée pour quelques minutes de travail : c'est ce qui l'avait fait couper le 2026-10-31, et avec lui le résumé des
+# longues conversations et les souvenirs tirés du chat. Une connexion le réveille ; sans appel pendant HERMES_VEILLE_S
+# (300 s, plus court que les autres : personne n'attend son réveil), il s'arrête.
+[Unit]
+Description=Hermes OS Résumé (LFM3, CPU) — port à la demande
+
+[Socket]
+ListenStream=127.0.0.1:8096
+Service=hermes-os-resume-relais.service
+
+[Install]
+WantedBy=sockets.target

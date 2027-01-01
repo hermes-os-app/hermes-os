@@ -1,0 +1,341 @@
+# Aegis permission matrix — cahier des charges §17.
+#
+# One system-wide autonomy level (§13.2 / §26.3): "low" is the safe
+# default (everything mutating gets proposed for validation). Raising it
+# to "medium"/"high" lets non-mandatory mutating categories auto-allow —
+# but categories marked mandatory_validation are NEVER auto-allowed
+# regardless of autonomy level, matching the §17.3 list verbatim.
+autonomy_level: medium
+
+action_categories:
+  # ── Read-only — never blocked by autonomy level, but still confined
+  # to ALLOWED_PATHS (§17.1: "accès limité aux dossiers autorisés"). ──
+  file_read:
+    mutating: false
+    path_based: true
+    mandatory_validation: false
+
+  # ── Mutating, path-based — gated by whitelist (hard) + autonomy (soft) ──
+  file_write:
+    mutating: true
+    path_based: true
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: medium
+
+  file_delete:
+    mutating: true
+    path_based: true
+    mandatory_validation: true # §17.3: "suppression de fichiers"
+
+  # A move makes the source path disappear — the same real loss-of-access
+  # risk as a delete, so it gets the same mandatory_validation treatment
+  # rather than file_write's auto-allow-at-medium-autonomy shape (Workspace
+  # Filesystem tool layer, Phase 6: delete/move/overwrite/bulk need review).
+  file_move:
+    mutating: true
+    path_based: true
+    mandatory_validation: true
+
+  # Nothing disappears on a copy (unlike move) — same risk shape as
+  # creating a new file, so it gets file_write's policy rather than
+  # file_move's/file_delete's mandatory review. A distinct category
+  # instead of literally reusing file_write so audit/approval entries
+  # read as "copy", not as an unrelated write.
+  file_copy:
+    mutating: true
+    path_based: true
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: medium
+
+  secret_modification:
+    mutating: true
+    path_based: true
+    mandatory_validation: true # §17.3: "modification de secrets / .env"
+
+  # ── Omarchy (décision de l'opérateur, 2026-10-08) ──
+  # La configuration du bureau vit hors de ALLOWED_PATHS (~/.config/hypr,
+  # ~/.config/omarchy, terminaux) : mesuré ce jour, toute lecture et toute
+  # écriture des outils Omarchy y tombait sur le refus dur, et
+  # `omarchy_config_write` n'avait jamais pu écrire. Ces deux catégories,
+  # et elles seules, reçoivent les racines Omarchy
+  # (`AegisAgent._resolve_decision`) ; `~/.ssh` et le reste du disque
+  # restent hors frontière. L'écriture demande l'opérateur **à chaque
+  # fois**, quel que soit le niveau d'autonomie.
+  omarchy_read:
+    mutating: false
+    path_based: true
+    mandatory_validation: false
+
+  omarchy_write:
+    mutating: true
+    path_based: true
+    mandatory_validation: true
+
+  # ── Git ──
+  git_operation:
+    mutating: true
+    path_based: false
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: medium
+
+  git_critical:
+    mutating: true
+    path_based: false
+    mandatory_validation: true # §17.3: reset, force push, merge branche principale
+
+  # ── Infrastructure / system ──
+  # Mettre un site en ligne (backend/sites, 2026-12-23). Discriminants : le site, qui le voit, l'empreinte du contenu : un
+  # accord ne couvre ni une page changée depuis, ni le passage de « mes appareils » à « tout Internet ».
+  deployment:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+
+  data_migration:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+
+  system_config:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+
+  system_command:
+    mutating: true
+    path_based: false
+    mandatory_validation: true # §17.1: commandes destructrices interdites par défaut
+
+  # ── Bureau Omarchy (tri du 2026-09-27, décidé à la demande de l'opérateur) ──
+  # Mesuré : toute commande `omarchy` était un `system_command`, lectures
+  # comprises. L'interface relit le thème actif en continu ; chaque
+  # relecture déposait une approbation à usage unique — six accordées puis
+  # consommées dans la journée, la septième déjà en attente. Une sécurité
+  # qui redemande sans fin la même lecture inoffensive apprend surtout à
+  # cliquer « approuver » sans lire.
+  #
+  # Lecture de l'état du bureau (thème actif, thèmes installés, ping du
+  # shell) : rien ne change, rien ne sort de la machine.
+  desktop_read:
+    mutating: false
+    path_based: false
+    mandatory_validation: false
+
+  # Préférence réversible du bureau (changer de thème, recharger la
+  # configuration ou les plugins du shell) : un clic la défait, et chaque
+  # mutation est relue après coup. Même seuil que `file_write`.
+  # `plugin add` n'en fait PAS partie : il télécharge et exécute du code
+  # tiers, et reste un `system_command`.
+  desktop_preference:
+    mutating: true
+    path_based: false
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: medium
+
+  # Running a *whitelisted* verification runner (§16: lint / build /
+  # tests) from config/verification.yaml. Distinct from system_command
+  # because the command is not caller-supplied: the caller names a runner
+  # and cannot pass arguments, and the working directory is confined to
+  # ALLOWED_PATHS.
+  #
+  # It is nonetheless `mutating: true` — running a test suite executes the
+  # target project's own code and routinely writes (caches, coverage,
+  # build output). Marking it non-mutating would make it auto-allowed at
+  # every autonomy level, which would be plainly wrong.
+  #
+  # min_autonomy "high", not "medium": at the shipped autonomy_level of
+  # "low" this requires human validation every single time, which is the
+  # safe default. Raising autonomy to "high" is how an operator opts into
+  # unattended CI-style checks — a deliberate act, not the default.
+  #
+  # Amendé 2026-09-27 (tri des approbations, décision déléguée par
+  # l'opérateur) : `high` -> `medium`. Au niveau livré (`medium`), ce seuil
+  # rendait le filet de vérification **inerte** — HOS-121 l'a mesuré :
+  # `success: True, 7/7` sur un livrable dont les tests ne compilaient pas,
+  # le filet répondant « verification_run needs autonomy level 'high' ».
+  # Et ce verrou ne protégeait rien : pendant une mission, Hermes Agent
+  # exécute déjà le code du projet par ses propres outils. Il n'empêchait
+  # que la mesure. Le runner reste nommé (jamais une commande libre) et
+  # confiné à ALLOWED_PATHS.
+  verification_run:
+    mutating: true
+    path_based: true
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: medium
+
+  # Acquisition des dépendances d'une mission (backend/tools/dependances.py).
+  # Le terminal de l'agent reste sans réseau ; c'est Hermes OS qui
+  # télécharge, sur l'hôte, ce que le lockfile du projet épingle, depuis les
+  # seuls registres de config/dependances.yaml, sans exécuter le code des
+  # paquets. Même seuil que `network_call` : une requête sort de la machine
+  # (les noms des paquets voyagent jusqu'au registre). `path_based` parce
+  # que le cache s'écrit dans le workspace du projet — et nulle part
+  # ailleurs. Sous `high`, chaque acquisition attend l'opérateur, et
+  # l'accord ne vaut que pour le lockfile qu'il a vu (discriminants).
+  acquisition_dependances:
+    mutating: true
+    path_based: true
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: high
+
+  # ── Network ──
+  network_call:
+    mutating: true
+    path_based: false
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: high
+
+  network_major:
+    mutating: true
+    path_based: false
+    mandatory_validation: true # §17.3: "actions réseau importantes"
+
+  # OpenRouter cloud-model escalation (HOS-066C) — the first path by which a
+  # task's prompt content leaves this machine. Same policy shape as
+  # network_call (not mandatory, but gated behind "high") rather than
+  # network_major (always human): the request itself is bounded and
+  # inspectable (one chat completion to a named free model), not an open
+  # network action. At the shipped autonomy_level "low" this still requires
+  # human validation every time — nothing is sent automatically out of the
+  # box. Raising autonomy_level to "high" is how an operator deliberately
+  # opts in to unattended cloud escalation.
+  cloud_inference:
+    mutating: true
+    path_based: false
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: high
+
+  # §9.4 : un envoi à un fournisseur cloud **par Hermes Agent** — tour de
+  # conversation ou tâche de mission sur un modèle cloud. Validation
+  # obligatoire, à tout niveau d'autonomie : « accord explicite à chaque
+  # fois, même gratuit » (profil de l'opérateur, 2026-09-30). Pas
+  # `cloud_inference` : son seuil « high » laisse passer seul à `high` et
+  # `full`, et mesuré le 2026-10-09, l'autonomie réelle de cette machine est
+  # `full` — le premier tour cloud de la recette est parti sans demander.
+  # Refusé, le tour repasse en local (décision du 2026-09-29).
+  envoi_cloud:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+    min_autonomy_for_auto_allow: null
+
+  # Une règle « avant une action, demande-moi » écrite par l'opérateur (2026-12-27). Obligatoire à tout niveau : c'est lui
+  # qui a voulu être consulté, une autonomie plus large ne répond pas à sa place.
+  regle_operateur:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+    min_autonomy_for_auto_allow: null
+
+  # Real internet search (Assistant chat, HOS-078) — a query string leaves
+  # this machine, same "mutating: true" logic as cloud_inference above. Set
+  # lower than cloud_inference's "high" (min "medium") deliberately: unlike
+  # a full prompt sent to a cloud model, this sends only a short search
+  # query to a public search engine and returns read-only text — a real
+  # but smaller exposure. There is no approval UI in a live chat stream
+  # (unlike Missions' pause/resume), so at an autonomy level below this
+  # threshold the tool call is refused outright with a message the model
+  # relays to the user, rather than left hanging on a validation step
+  # nothing can complete.
+  web_search:
+    mutating: true
+    path_based: false
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: medium
+
+  # ── Skills (HOS-285) ──
+  # Poser une Skill fait entrer du code tiers dans l'agent, qui l'executera
+  # ensuite comme les siennes. `mandatory_validation: true` — jamais
+  # auto-autorise, quel que soit `autonomy_level` — pour une raison mesuree
+  # en G-35 et non par prudence de principe : le scanner de l'agent laisse
+  # passer un verdict `dangerous` quand la source est `builtin`.
+  # `actual-setup` a ete posee avec cinq findings critiques, dont un
+  # `env_exfil_curl`, et la politique de l'agent l'autorisait. Une seconde
+  # barriere, humaine, est exactement ce que §17.3 appelle.
+  #
+  # `path_based: false` : la cible est un identifiant de hub
+  # (`official/devops/actual-setup`), pas un chemin de fichier. La marquer
+  # `path_based` la ferait refuser faute de `target_path`, et la liste
+  # blanche de chemins ne dit rien d'un identifiant distant. Ce qui
+  # distingue deux demandes est porte par les discriminants (HOS-224).
+  skill_install:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+
+  # ── Signature d'une Skill par l'opérateur (§9.3 Lot C, item 14) ──
+  # Signer déclare une compétence digne de confiance : sa signature la fait
+  # passer `signee_operateur` et la garde dans le rappel des briefs. L'agent
+  # détient le jeton d'API (item 11) et pourrait appeler `/skills/signer`
+  # lui-même ; seule une validation humaine obligatoire l'en empêche. Les
+  # discriminants lient chaque nom à son empreinte SHA-256 : un accord ne
+  # couvre pas des octets modifiés après coup.
+  skill_sign:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+
+  # ── Skill candidate tirée des séquences d'outils (§9.3 Lot D, item 22) ──
+  # Retenir une suite d'outils fréquente comme Skill à écrire. Obligatoire à
+  # tout niveau d'autonomie : les séquences sont celles de l'agent, qui
+  # détient le jeton d'API (item 11) — sans humain, il retiendrait lui-même
+  # les recettes qu'il s'est fabriquées. Le discriminant est la séquence :
+  # un accord sur `a -> b` ne couvre pas `a -> c`.
+  skill_candidate:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+
+  # ── Réglage appris par la boucle diagnostic → banc (§9.3 Lot D, item 21) ──
+  # Un seuil de Laya ou l'ordre des rôles d'un type de tâche, changé parce
+  # qu'un banc de non-régression l'a accepté. Obligatoire à tout niveau
+  # d'autonomie : l'agent détient le jeton d'API (item 11) et pourrait
+  # sinon régler lui-même le routage qui le sert. Les discriminants lient
+  # l'accord à la cible, à la valeur et à la proposition.
+  reglage_appris:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+
+  # ── Amélioration de nuit (2026-12-30) ──
+  # Ouvrir un domaine laisse Hermes OS changer seul ce qu'il sait mesurer et défaire. L'agent détient le jeton d'API : sans
+  # validation obligatoire, il s'ouvrirait la porte lui-même. Couper un domaine ne passe pas par ici.
+  amelioration_autonome:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+
+  # ── Routine de l'agent (§9.3 Lot E, item 25) ──
+  # Une consigne que l'agent exécutera seul, à heure fixe, sans opérateur
+  # devant l'écran : la forme la plus simple de persistance, celle qu'une
+  # injection voudrait installer. Obligatoire à tout niveau d'autonomie —
+  # l'agent détient le jeton d'API (item 11). Les discriminants lient
+  # l'accord à la consigne exacte (son empreinte), à l'horaire, ou à
+  # l'empreinte entière d'une routine existante.
+  routine_agent:
+    mutating: true
+    path_based: false
+    mandatory_validation: true
+
+  # ── Missions (HOS-068) ──
+  # Gates /missions/{id}/start: mutating, needs a deliberate opt-in, the same
+  # class of action as file_write/git_operation.
+  mission_execute:
+    mutating: true
+    path_based: false
+    mandatory_validation: false
+    min_autonomy_for_auto_allow: medium
+
+  # ── Sortie depuis une session étiquetée sensible (§9.3 Lot C, item 18) ──
+  # Une session MCP qui a lu une donnée sensible — fichier de secrets
+  # approuvé par l'opérateur (item 15), identifiant reconnu dans un
+  # résultat — veut publier (`git push`, `gh pr create`). Mesuré au commit
+  # 6d50bc5 : l'accord donné pour *lire* le `.env` valait accord pour le
+  # *pousser*, rien ne reliait les deux appels. Obligatoire à tout niveau
+  # d'autonomie : c'est précisément le cas où l'autonomie ne sait rien de
+  # ce qui part. Les discriminants lient l'accord à la sortie, la session
+  # et les étiquettes présentes — il ne couvre pas la suivante.
+  sortie_etiquetee:
+    mutating: true
+    path_based: false
+    mandatory_validation: true

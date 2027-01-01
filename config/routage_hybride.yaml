@@ -1,0 +1,38 @@
+# Routage hybride local/cloud des missions et des objectifs (Autonomous).
+#
+# Défauts livrés. Les réglages de l'opérateur (vue d'exécution → « Politique
+# de routage ») s'écrivent à part, dans la racine d'état
+# (`config/routage_hybride.json`) : ce fichier reste la référence relue au
+# démarrage et le défaut auquel on revient.
+#
+# Le cloud n'est jamais une obligation : il passe par Hermes Agent
+# (`ral/cloud_par_agent.py`), seulement OpenRouter `:free` tant qu'aucun
+# plafond de dépense n'existe, avec un accord Aegis (`envoi_cloud`) pour
+# chaque envoi. Aucune stratégie ci-dessous ne contourne ces portes.
+
+# local_uniquement : jamais de cloud.
+# local_d_abord    : le cloud seulement si aucun modèle local ne convient
+#                    (VRAM, contexte, capacités) — le comportement d'avant.
+# hybride          : en plus, le cloud est préféré pour les tâches qui
+#                    répondent aux règles ci-dessous.
+# cloud_d_abord    : le cloud est préféré pour toute tâche, s'il répond.
+strategie: local_d_abord
+
+# Cloud indisponible, quota atteint, accord refusé ou erreur : reprendre la
+# tâche sur un modèle local compatible. Faux : la tâche échoue et dit
+# pourquoi, plutôt que de tourner sur un modèle que l'opérateur a écarté.
+repli_local: true
+
+# Règles de la stratégie `hybride` (une seule suffit).
+regles_hybride:
+  # Types de tâche (TaskType du routeur) envoyés au cloud.
+  types: [reasoning, analysis]
+  # Complexité inférée (0 à 1) à partir de laquelle on préfère le cloud.
+  complexite_min: 0.8
+  # Contexte requis (jetons) au-delà duquel on préfère le cloud. 0 : inactif.
+  contexte_min: 0
+
+# Modèle cloud préféré quand le cloud est choisi (« openrouter:<id>:free »).
+# Vide : le routeur classe les modèles cloud gratuits qui savent appeler des
+# outils.
+modele_cloud: ""

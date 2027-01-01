@@ -1,0 +1,38 @@
+# qwen3-vl-4b-64k — role vision (Hermes Eyes), remplace gemma4-12b-256k
+# comme role assigne dans config/models.yaml (2026-09-17). gemma4-12b-256k
+# n'etait de toute facon plus installe sur cette machine au moment de cette
+# campagne (voir docs/model-selection.md, meme campagne).
+#
+# Base : Qwen/Qwen3-VL-8B-Instruct-GGUF, 8,19 Md, architecture `qwen3vl`,
+# contexte natif annonce 262144, capacites `tools` + `vision`. Projecteur
+# CLIP (576 M de parametres) embarque et cable automatiquement par
+# `ollama pull hf.co/...` — aucune manipulation manuelle de mmproj requise
+# sur cette version d'Ollama (0.33.3), contrairement a ce que suggeraient
+# plusieurs retours GitHub anterieurs sur les pulls hf.co multimodaux.
+# Quantification Q4_K_M — plus legere que le Q8_0 des autres modeles de
+# cette campagne, deliberement : a Q8_0 ce modele n'aurait tenu aucun
+# palier >=64k en 0 % de deport sur cette carte.
+#
+#   ollama pull hf.co/Qwen/Qwen3-VL-8B-Instruct-GGUF:Q4_K_M
+#   ollama create qwen3-vl-4b-64k -f config/modelfiles/qwen3-vl-4b-64k.Modelfile
+#
+# ## Le palier retenu, mesure sur cette machine (RX 6800, 15,98 Gio)
+#
+#   65536   : 15,31 Gio totale, 0 % deport CPU, 82,2 tok/s   <- retenu
+#   131072  : 15,33 Gio totale mesuree AVANT reallocation complete du cache —
+#             **42,4 % de deport CPU**, 35,1 tok/s — rejete tres largement
+#
+# 64k est deja a 15,31 Gio sur une carte de 15,98 : ce modele n'a
+# quasiment aucune marge, et 256k n'a pas ete teste car 128k debordait deja
+# massivement (la VRAM ne peut que croitre avec le contexte).
+#
+# Pas de RENDERER/PARSER explicites : les capacites `tools`/`vision`
+# sont deja déclarées par le GGUF et le round-trip d'outils n'a pas ete
+# necessaire pour le banc de vision (reponses en texte libre).
+#
+# Banc de vision (scripts equivalent, backend/model_intelligence/vision_bench.py)
+# : voir docs/model-selection.md, campagne du 2026-09-17.
+
+FROM hf.co/Qwen/Qwen3-VL-8B-Instruct-GGUF:Q4_K_M
+
+PARAMETER num_ctx 65536

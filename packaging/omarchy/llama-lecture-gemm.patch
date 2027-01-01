@@ -1,0 +1,19 @@
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -534,6 +534,16 @@
+         return false;
+     }
+ 
++    // Hermes OS : sur RDNA2 (pas de coeurs matriciels), la lecture passe plus vite par rocBLAS. Les types de 3 bits ou
++    // moins seulement : la matrice de sortie (IQ4) dépliée en 16 bits demanderait 2,5 Gio d'un coup.
++    static const char * lecture_gemm = getenv("HERMES_LECTURE_GEMM");
++    if (lecture_gemm && n_experts == 0 && ne11 > atoi(lecture_gemm)) {
++        switch (type) {
++            case GGML_TYPE_IQ2_XXS: case GGML_TYPE_IQ2_XS: case GGML_TYPE_IQ2_S: case GGML_TYPE_IQ3_XXS:
++            case GGML_TYPE_IQ3_S: case GGML_TYPE_Q2_K: case GGML_TYPE_Q3_K: return false;
++            default: break;
++        }
++    }
+     return (!GGML_CUDA_CC_IS_CDNA(cc)) || ne11 < MMQ_DP4A_MAX_BATCH_SIZE;
+ }
+ 

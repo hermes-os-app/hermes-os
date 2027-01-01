@@ -1,0 +1,10 @@
+# Environnement à part (~/.local/share/decortiqueur-venv) : tout sur le processeur, jamais dans le .venv de Hermes OS.
+# torch et torchvision en version CPU : pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+scenedetect
+opencv-python-headless
+numpy
+transformers
+rtmlib
+onnxruntime
+faster-whisper
+pillow

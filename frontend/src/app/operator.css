@@ -1,0 +1,112 @@
+/* Hermes operator: shell-level positioning for the figure and its label.
+ *
+ * The artwork itself (the `.o-*`/`.a-*` classes, the fifteen loops) lives
+ * in `globals.css`'s "L'OPÉRATEUR" section — kept together there because
+ * they're variants of one grammar (double-stroke tubes, negative-drawn
+ * props) best read as one table. This file only places the figure and its
+ * label relative to the shell. */
+
+.operator-host {
+  right: clamp(12px, 2vw, 32px) !important;
+  bottom: calc(var(--foot-h) + 8px) !important;
+  z-index: 20;
+  width: min(330px, 28vw);
+  min-width: 236px;
+  padding: 8px 8px 0 18px;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.operator-host::before {
+  content: "";
+  position: absolute;
+  right: 3%;
+  bottom: 2px;
+  width: 76%;
+  height: 150px;
+  z-index: -2;
+  background: radial-gradient(
+    ellipse at 72% 92%,
+    color-mix(in srgb, var(--teinte-operateur, var(--hermes-sodium)) 11%, transparent),
+    transparent 69%
+  );
+  filter: blur(8px);
+  opacity: 0.72;
+}
+
+.operator-host::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  bottom: 14px;
+  width: 1px;
+  height: 92px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--teinte-operateur, var(--hermes-sodium)) 58%, transparent),
+    transparent
+  );
+  opacity: 0.48;
+}
+
+.operator-host > .relative {
+  min-height: 224px;
+  align-items: end;
+}
+
+.operator-label {
+  max-width: 158px;
+  padding: 0 0 30px;
+}
+
+.operator-label-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--teinte-operateur, var(--hermes-sodium));
+  text-shadow: 0 0 16px color-mix(in srgb, currentColor 28%, transparent);
+}
+
+.operator-label-title::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  background: currentColor;
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px currentColor;
+}
+
+.operator-label-signal {
+  margin-top: 8px;
+  line-height: 1.4;
+  letter-spacing: 0.09em;
+}
+
+.operator-figure-stage { position: relative; }
+
+/* Host for the real SVG figure — `color` carries the state teinte so the
+   aura (`currentColor`) tracks it without a second custom property. */
+.operator-figure {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  transform-origin: 50% 94%;
+  filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.34));
+}
+
+.operator-aura {
+  position: absolute;
+  inset: 12% -6% 2%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, currentColor 16%, transparent) 0%, transparent 70%);
+  filter: blur(13px);
+  pointer-events: none;
+}
+
+@media (max-width: 1280px), (max-height: 640px) { .operator-host { display: none !important; } }

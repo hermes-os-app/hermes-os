@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Embedding CPU résident (G-46, 2026-09-27) — sert Qwen3-Embedding-4B en
+# CPU pur (-ngl 0 -dev none), sur son propre port, en dehors de la
+# rotation à un seul modèle de LlamaServerManager (port 8090) : une
+# recherche mémoire ne doit ni attendre un swap ni évincer le modèle
+# d'une mission en cours. Mesuré (experiments/specialises-cpu-vs-gpu/
+# RAPPORT.md) : ~0,1-0,4 s/requête, 0 Gio de VRAM. Seul appelant :
+# backend/embeddings/client.py.
+set -euo pipefail
+
+BINAIRE="${HERMES_LLAMACPP_BINARY:-/usr/bin/llama-server}"
+GGUF="${HERMES_EMBEDDING_GGUF:-${HERMES_LLAMACPP_GGUF_DIR:-$HOME/AI/Models/GGUF}/granite-embedding-r2-311m-Q8_0.gguf}"
+HOTE="${HERMES_EMBEDDING_HOST:-127.0.0.1}"
+# Derrière sa socket (hermes-os-embedding.socket), le service écoute sur un port interne.
+# Le pooling appartient au modèle : `cls` pour Granite r2 (ModernBERT, le modèle servi depuis le 2026-11-14), `last` pour Qwen3-Embedding. `backend/embeddings/
+# carte.py` lit les mêmes variables : la carte doit rendre les mêmes vecteurs que ce service.
+POOLING="${HERMES_EMBEDDING_POOLING:-cls}"
+PORT="${HERMES_EMBEDDING_PORT_INTERNE:-${HERMES_EMBEDDING_PORT:-8095}}"
+# Sur les cœurs E d'un processeur hybride, jamais sur les P. Banc Factory du 2026-11-06 : 12 fils d'indexation ont fait tomber
+# les experts CPU d'un MoE de 380-560 à 12 tok/s en lecture de prompt (295 s pour 3 580 jetons), et Whisper de 0,4 à 1,8 s le
+# 2026-11-05 : deux pools à attente active sur les mêmes cœurs. `Nice=5` n'y change rien. L'indexation peut attendre, pas eux.
+COEURS="${HERMES_EMBEDDING_CPUS:-$(cat /sys/devices/cpu_atom/cpus 2>/dev/null || true)}"
+if [[ -n "$COEURS" ]]; then
+  THREADS="${HERMES_EMBEDDING_THREADS:-8}"
+  EPINGLER=(taskset -c "$COEURS")
+else
+  # Sans cœurs E : 12 fils mesuré (+28 % sur le défaut de 6, cf. rapport ci-dessus).
+  THREADS="${HERMES_EMBEDDING_THREADS:-12}"
+  EPINGLER=()
+fi
+
+if [[ ! -x "$BINAIRE" ]]; then
+  echo "Hermes OS Embedding: binaire llama-server absent ($BINAIRE)" >&2
+  exit 1
+fi
+if [[ ! -f "$GGUF" ]]; then
+  echo "Hermes OS Embedding: GGUF absent ($GGUF) — télécharger Qwen3-Embedding-4B-Q8_0.gguf" >&2
+  exit 1
+fi
+
+# `--cache-ram 0` : un embedding ne reprend jamais un prompt, et le cache par défaut (8 Gio) gardait 2,3 Gio de RAM anonyme au
+# bout de 20 min (2026-11-06). Les poids restent en mmap, donc rendables par le noyau : un résident ne coûte vraiment que le reste.
+exec "${EPINGLER[@]}" "$BINAIRE" -m "$GGUF" --embedding --pooling "$POOLING" \
+  -ngl 0 -dev none -t "$THREADS" -tb "$THREADS" \
+  -np 1 -c 4096 -b 4096 -ub 4096 --cache-ram 0 \
+  --host "$HOTE" --port "$PORT"

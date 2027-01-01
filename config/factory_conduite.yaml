@@ -1,0 +1,71 @@
+# Conduite des rôles de la Software Factory : budgets par classe de rôle, corrections et débits par modèle.
+# Lu par backend/factory/conduite.py, relu à chaque modification (aucun redémarrage).
+#
+# Pourquoi ce fichier (2026-11-11) : un plafond unique (6 000 jetons de réflexion, 22 000 de sortie) valait pour tous
+# les rôles et tous les modèles. Sur le banc du 2026-11-07, le spécifieur passait 575 s pour 60 s d'écriture (deux
+# réflexions arrêtées au plafond, où il rédigeait déjà la spécification), et une revue de sécurité 841 s pour un
+# verdict de 2 007 caractères. La construction ne pesait que 20 à 35 % d'un travail.
+#
+# Unités : jetons. `raisonnement` et `sortie` bornent UN appel de modèle ; `jetons_intervention` est ce qu'une
+# intervention entière (tous ses appels) peut raisonnablement générer, et ne sert qu'au délai :
+#   délai = 2 × jetons_intervention / débit du modèle, entre 5 min et le plafond du rôle.
+# Bornes appliquées par le code : raisonnement 400 à 6 000, sortie 1 000 à 16 000.
+
+classes:
+  # SPEC_WRITER, MISSION_PLANNING : une page. La réflexion sert à décider, pas à rédiger.
+  cadrage:
+    raisonnement: 1500
+    sortie: 6000
+    jetons_intervention: 9000
+  # TEST_DESIGNER : recalcule chaque valeur attendue avant de l'écrire (un test faux bloque le travail), puis rend
+  # tous ses fichiers dans sa réponse. Un appel sain génère moins de 4 500 jetons de réflexion (m3 du 2026-11-06).
+  tests:
+    raisonnement: 4500
+    sortie: 16000
+    jetons_intervention: 24000
+  # FACTORY_BUILDER, TARGETED_REPAIR : inchangé. 16 000 jetons tiennent un site écrit d'un seul write_file (m5).
+  construction:
+    raisonnement: 6000
+    sortie: 16000
+    jetons_intervention: 60000
+  # Revues, audit, diagnostic : un verdict et ses constats.
+  jugement:
+    raisonnement: 2000
+    sortie: 4000
+    jetons_intervention: 12000
+
+# Par modèle : `debit_tok_s` déclaré (remplacé par la médiane mesurée dès 5 appels de la Factory depuis le démarrage
+# du backend), et corrections de classe au besoin, par exemple :
+#   mon-modele:
+#     debit_tok_s: 30
+#     jugement: {raisonnement: 3000}
+#     edition: write_file     # format d'édition imposé au rôle qui écrit (backend/factory/edition.py) ;
+#                             # absent : libre. Proposé par l'auto-réglage (GET /factory/conduite), jamais posé seul.
+# Débits relevés dans les sessions de la Factory du 2026-11-06 et du 2026-11-07 (décodage, hors préremplissage).
+modeles:
+  tiel-coder-35b-a3b-mtp:
+    debit_tok_s: 38
+  # Strata 0.2.35 : 71,5 tok/s à 131k, 58 à 262k (experiments/qwen4-strata/RAPPORT.md) ; la Factory travaille sur des prompts longs.
+  qwen4-35b-a3b-compact-1m:
+    debit_tok_s: 58
+  # Le même sur une carte de 8 Go (RTX 3060 Ti, 2026-12-28), 63 tok/s : il réfléchissait jusqu'au plafond de 6 000 jetons, 95 s, avant
+  # presque chaque geste, et avait écrit cinq sondes en quinze minutes avant la première ligne de l'application.
+  qwen4-35b-a3b-compact-8go:
+    construction: {raisonnement: 2500}
+  # Répartition du 2026-12-29 : Mistral construit, Muse relit. Débits du banc, avant la première médiane de l'Atelier.
+  mistral-5-nano-compact-262k:
+    debit_tok_s: 38
+  muse-glimmer-1.5-30b-262k:
+    debit_tok_s: 45
+  # Bonzai 2.5 seul sur la carte (2026-11-27, experiments/bonsai-2.5/) : 44 tok/s à 2k, 28 à 65k, 15 à 195k ; le seuil
+  # prend le milieu de fenêtre, la Factory travaillant sur des prompts longs.
+  bonsai2.5-27b-mtp-196k:
+    debit_tok_s: 22
+  qwen3.8-27b-iq2s-mtp-128k:
+    debit_tok_s: 24
+  # Strata, 262k, cache d'experts plein (experiments/moe-optimisation § 3) : 33,5 à 2k, 32,1 après 126k jetons.
+  qwen3.8-flash-gyro-s-262k:
+    debit_tok_s: 33
+  # Même moteur en 131k (2026-11-15) : 39 tok/s mesurés à 2k ; le seuil reste celui de la 262k, prudent.
+  qwen3.8-flash-gyro-s-131k:
+    debit_tok_s: 33

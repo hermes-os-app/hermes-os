@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Envoyer à Hermes
+Comment=Poser une question sur ce fichier
+Exec=hermes-os-rapide fichier %F
+Icon=hermes-desktop
+Terminal=false
+NoDisplay=true
+MimeType=text/plain;text/markdown;text/csv;text/html;application/json;application/pdf;application/vnd.openxmlformats-officedocument.wordprocessingml.document;image/png;image/jpeg;image/webp;image/gif;

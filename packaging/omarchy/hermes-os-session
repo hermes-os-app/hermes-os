@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# Hermes OS · Omarchy application launcher and session owner.
+#
+# This is the single process behind the "Hermes OS" desktop entry: it starts
+# only the components missing to serve the cockpit, waits for them to answer,
+# opens the webapp window, blocks for as long as that window stays open, then
+# stops only the components *this invocation* started. A component that was
+# already active before this script ran (started manually, by a previous
+# session, or enabled to persist across logins) is never stopped here —
+# ownership is decided once, from the state observed at start, not guessed
+# from what "Hermes OS" processes look like at shutdown.
+#
+# Never uses pkill/killall/kill-by-name: systemd --user is the only process
+# supervisor, units are stopped by unit name, and external services (Ollama,
+# anything already running on the target ports) are never enumerated or
+# signaled by this script at all.
+set -euo pipefail
+
+ENV_FILE="${HOME}/.config/hermes-os/environment"
+if [[ -f "$ENV_FILE" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+  set +a
+fi
+
+BACKEND_UNIT="${HERMES_OS_BACKEND_UNIT:-hermes-os-backend.service}"
+FRONTEND_UNIT="${HERMES_OS_FRONTEND_UNIT:-hermes-os-frontend.service}"
+BACKEND_HOST="${HERMES_BACKEND_HOST:-127.0.0.1}"
+BACKEND_PORT="${HERMES_BACKEND_PORT:-8000}"
+FRONTEND_HOST="${HERMES_FRONTEND_HOST:-127.0.0.1}"
+FRONTEND_PORT="${HERMES_FRONTEND_PORT:-3000}"
+STARTUP_TIMEOUT_S="${HERMES_STARTUP_TIMEOUT_S:-40}"
+
+HEALTH_URL="http://${BACKEND_HOST}:${BACKEND_PORT}/api/v1/health"
+FRONTEND_URL="http://${FRONTEND_HOST}:${FRONTEND_PORT}"
+
+STATE_DIR="${HOME}/.config/hermes-os"
+LOCK_FILE="${STATE_DIR}/session.lock"
+STATE_FILE="${STATE_DIR}/session.state"
+mkdir -p "$STATE_DIR"
+
+notify() {
+  # Desktop notification only — never a terminal, this app never opens one.
+  command -v notify-send >/dev/null 2>&1 && notify-send -a "Hermes OS" "$1" "$2" || true
+}
+
+resolve_browser_bin() {
+  local browser
+  browser="$(xdg-settings get default-web-browser 2>/dev/null || true)"
+  case "$browser" in
+    google-chrome* | brave* | microsoft-edge* | opera* | vivaldi* | helium*) ;;
+    *) browser="chromium.desktop" ;;
+  esac
+  # sed exits non-zero when some of these paths don't exist even though it
+  # still printed a match from the one that does; under `set -e` that would
+  # kill the whole session right after resolving the browser, before the
+  # empty-result check below ever runs. `|| true` keeps only the exit status
+  # neutral — stdout (already captured by the caller) is unaffected.
+  sed -n 's/^Exec=\([^ ]*\).*/\1/p' \
+    "${HOME}/.local/share/applications/${browser}" \
+    "${HOME}/.nix-profile/share/applications/${browser}" \
+    "/usr/share/applications/${browser}" 2>/dev/null | head -1 || true
+}
+
+# Firefox n'a pas de fenêtre d'application, et un navigateur en snap ou en flatpak n'est pas dans les dossiers ci-dessus : un onglet du navigateur par
+# défaut. Sans cela, le clic n'ouvrait rien sur un Ubuntu neuf, qui n'a que Firefox (2027-01-01).
+open_default_browser() {
+  command -v xdg-open >/dev/null 2>&1 && xdg-open "$1" >/dev/null 2>&1
+}
+
+open_webapp_detached() {
+  # Used only by a second launch while a session already owns the stack:
+  # just show another window, no lifecycle duty attached to it.
+  if command -v omarchy-launch-webapp >/dev/null 2>&1; then
+    omarchy-launch-webapp "$1" >/dev/null 2>&1 &
+    disown
+    return 0
+  fi
+  local bin
+  bin="$(resolve_browser_bin)"
+  if [[ -n "$bin" ]]; then
+    setsid "$bin" --app="$1" >/dev/null 2>&1 &
+    disown
+  else
+    open_default_browser "$1" || true
+  fi
+}
+
+# --- Single-owner lock -------------------------------------------------
+# fd 200 stays open for the whole life of this process; a second launch
+# fails to acquire it immediately (non-blocking) and takes the fire-and-
+# forget path below instead of starting a second, competing session.
+exec 200>"$LOCK_FILE"
+if ! flock -n 200; then
+  open_webapp_detached "$FRONTEND_URL"
+  exit 0
+fi
+
+declare -A OWNED=()
+
+service_active() {
+  systemctl --user is-active --quiet "$1"
+}
+
+start_if_needed() {
+  local unit="$1" key="$2"
+  if service_active "$unit"; then
+    OWNED[$key]=0
+  else
+    systemctl --user start "$unit" 2>/dev/null || true
+    # Une unité activée démarre avec la session, pas avec cette fenêtre
+    # (2026-12-23) : si elle était arrêtée, on la relance, mais fermer la
+    # fenêtre ne doit pas l'éteindre. Sans ce test, la première ouverture
+    # après une installation la « possédait », et le briefing de 5 h
+    # disparaissait avec la fenêtre.
+    if systemctl --user is-enabled --quiet "$unit" 2>/dev/null; then
+      OWNED[$key]=0
+    else
+      OWNED[$key]=1
+    fi
+  fi
+}
+
+write_state() {
+  {
+    printf 'pid=%s\n' "$$"
+    printf 'backend_owned=%s\n' "${OWNED[backend]:-0}"
+    printf 'frontend_owned=%s\n' "${OWNED[frontend]:-0}"
+    printf 'started_at=%s\n' "$(date -Iseconds)"
+  } > "$STATE_FILE"
+}
+
+cleanup() {
+  local ec=$?
+  if [[ "${OWNED[backend]:-0}" == "1" ]]; then
+    systemctl --user stop "$BACKEND_UNIT" 2>/dev/null || true
+  fi
+  if [[ "${OWNED[frontend]:-0}" == "1" ]]; then
+    systemctl --user stop "$FRONTEND_UNIT" 2>/dev/null || true
+  fi
+  rm -f "$STATE_FILE"
+  exit "$ec"
+}
+# TERM/INT just request a normal exit so cleanup (the EXIT trap) runs exactly
+# once and stops only what this session owns — covers logout, a compositor
+# shutdown, or the user killing the launcher mid-startup.
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap cleanup EXIT
+
+start_if_needed "$BACKEND_UNIT" backend
+start_if_needed "$FRONTEND_UNIT" frontend
+write_state
+
+# Résidents CPU (embedding, Laya, résumé) : activés pour durer au-delà de
+# la fenêtre, donc jamais possédés ni arrêtés par cette session. Mais
+# « Tout arrêter » du Runtime Center les arrête aussi, et rien ne les
+# relançait ensuite : le 2026-09-30, douze heures après un tel arrêt,
+# /memory/search rendait 500 et le routage Laya tournait sur ses règles de
+# repli. Relancer un service *activé* et inactif rétablit l'état que
+# l'opérateur a choisi à l'installation ; un service désactivé reste
+# éteint.
+for unit in hermes-os-embedding.socket hermes-os-decide.socket hermes-os-laya.service hermes-os-resume.service; do
+  if systemctl --user is-enabled --quiet "$unit" 2>/dev/null && ! service_active "$unit"; then
+    systemctl --user start --no-block "$unit" 2>/dev/null || true
+  fi
+done
+
+wait_healthy() {
+  local deadline=$((SECONDS + STARTUP_TIMEOUT_S))
+  while (( SECONDS < deadline )); do
+    if curl -fsS "$HEALTH_URL" >/dev/null 2>&1 && curl -fsS "$FRONTEND_URL" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
+if ! wait_healthy; then
+  notify "Hermes OS n'a pas démarré" \
+    "Le backend ou le frontend ne répond pas après ${STARTUP_TIMEOUT_S}s. Voir : journalctl --user -u ${BACKEND_UNIT} -u ${FRONTEND_UNIT}"
+  exit 1
+fi
+
+BROWSER_BIN="$(resolve_browser_bin)"
+if [[ -z "$BROWSER_BIN" ]]; then
+  # La fermeture d'un onglet ne se voit pas d'ici : rien n'appartient à cette ouverture, les services restent.
+  OWNED[backend]=0
+  OWNED[frontend]=0
+  open_default_browser "$FRONTEND_URL" && exit 0
+  notify "Hermes OS" "Aucun navigateur par défaut détecté pour ouvrir le cockpit."
+  exit 1
+fi
+
+# A dedicated scope keeps the window's ownership explicit (its own systemd
+# --user unit, not a bare child process) and — unlike a fire-and-forget
+# launch — blocks here for exactly as long as the window is open. That
+# return is what tells this script "the user closed Hermes OS": the trigger
+# for stopping the services this session owns, not a guess or a poll.
+#
+# --user-data-dir is load-bearing, not cosmetic (2026-09-19). Every
+# Chromium-based browser is single-instance *per profile directory*: with
+# the operator's everyday browser already running under the default
+# profile, launching plain `"$BROWSER_BIN" --app=...` doesn't start a new
+# process at all — it forwards the request over IPC to that existing
+# instance ("Opening in existing browser session." on stdout) and exits
+# within milliseconds. `systemd-run --scope` was tracking *that* short-lived
+# forwarder, so the scope ended almost instantly, firing the EXIT trap and
+# stopping backend/frontend before the tab even finished loading — the
+# operator saw a connection-refused page seconds after a successful launch.
+# A dedicated profile directory gives this window its own singleton lock,
+# so it is always a real, independently-tracked process regardless of
+# whatever else the operator already has open.
+BROWSER_PROFILE_DIR="${STATE_DIR}/browser-profile"
+mkdir -p "$BROWSER_PROFILE_DIR"
+systemd-run --user --scope --quiet --unit="hermes-os-webapp-$$.scope" \
+  -- "$BROWSER_BIN" "--user-data-dir=${BROWSER_PROFILE_DIR}" --app="$FRONTEND_URL" || true

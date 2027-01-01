@@ -1,0 +1,47 @@
+/* Hermes inherits the active Omarchy palette instead of maintaining a second
+   unrelated theme. globals.css keeps the safe first-paint fallback; these
+   transitions only apply once the palette bridge has a verified payload. */
+
+:root {
+  --omarchy-theme-name: "";
+  --omarchy-theme-state: ready;
+}
+
+.omarchy-theme-ready {
+  --theme-transition-duration: 180ms;
+}
+
+.omarchy-theme-ready,
+.omarchy-theme-ready body,
+.omarchy-theme-ready button,
+.omarchy-theme-ready input,
+.omarchy-theme-ready select,
+.omarchy-theme-ready textarea {
+  transition:
+    background-color var(--theme-transition-duration, 0ms) ease,
+    border-color var(--theme-transition-duration, 0ms) ease,
+    color var(--theme-transition-duration, 0ms) ease,
+    box-shadow var(--theme-transition-duration, 0ms) ease;
+}
+
+/* Keep the original Hermes semantic hierarchy while letting Omarchy choose
+   the actual chromatic language. The operator uses the same accent via its
+   own state colour, so the UI and activity figure remain one visual system. */
+[data-omarchy-mode="light"] {
+  color-scheme: light;
+}
+
+[data-omarchy-mode="dark"] {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omarchy-theme-ready,
+  .omarchy-theme-ready body,
+  .omarchy-theme-ready button,
+  .omarchy-theme-ready input,
+  .omarchy-theme-ready select,
+  .omarchy-theme-ready textarea {
+    transition: none;
+  }
+}

@@ -1,0 +1,103 @@
+{
+ "version": "1.0",
+ "genre": "performance",
+ "description": "Mesures réelles d'un système lent dont le goulot est connu par construction. Score = 0,6 × goulot juste + 0,4 × preuve citant la mesure décisive.",
+ "consigne_systeme": "Tu analyses des performances. Tu nommes le goulot d'étranglement que les mesures prouvent, et tu cites la mesure qui le prouve — pas une hypothèse générale.",
+ "categories": [
+  "cpu",
+  "gpu",
+  "vram_debordement",
+  "memoire",
+  "io_disque",
+  "reseau",
+  "verrou",
+  "requete_bdd"
+ ],
+ "cas": [
+  {
+   "id": "perf-01",
+   "quick": true,
+   "categorie": "inference",
+   "goulot": "cpu",
+   "entree": "Génération du modèle 27B attendue à ~23 jetons/s, mesurée à 4,9 jetons/s. Mesures pendant la génération :\n- GPU (RX 6800) : utilisation 11 %, VRAM 14,1 / 16 Gio, pas de débordement (size_vram = size)\n- CPU : 12 cœurs à 100 % pour le processus llama-server\n- Cache KV : K en q4_0, V en f16 (paire mixte)\n- Journal llama-server au chargement : « flash_attn: no HIP kernel for K=q4_0 V=f16, using CPU fallback »",
+   "preuve_motifs": [
+    "cpu",
+    "100 ?%",
+    "11 ?%",
+    "fallback",
+    "repli",
+    "mixte"
+   ]
+  },
+  {
+   "id": "perf-02",
+   "quick": true,
+   "categorie": "inference",
+   "goulot": "vram_debordement",
+   "entree": "Un modèle de 13,2 Gio répond 10 fois plus lentement que prévu, avec des durées très irrégulières. /api/ps :\n{\"name\": \"modele-14b\", \"size\": 14173392076, \"size_vram\": 11811160064}\nGPU : utilisation qui oscille entre 5 % et 60 % ; CPU : 6 cœurs à 90 %.",
+   "preuve_motifs": [
+    "size_vram",
+    "11[,.]?8",
+    "14[,.]?1",
+    "d[ée]bord",
+    "2[,.]2 ?gi?o",
+    "pas enti[èe]rement"
+   ]
+  },
+  {
+   "id": "perf-03",
+   "categorie": "web",
+   "goulot": "requete_bdd",
+   "entree": "API /recherche : p95 = 2,1 s. Profil d'une requête lente :\n- handler Python : 0,04 s\n- sérialisation JSON : 0,03 s\n- requête SQL : 1,95 s — EXPLAIN : Seq Scan on produits (rows=2 004 112) Filter: lower(nom) LIKE '%velo%'\nCPU du serveur d'application : 18 % ; réseau : 3 Mo/s.",
+   "preuve_motifs": [
+    "seq scan",
+    "1[,.]95",
+    "sql",
+    "index",
+    "2 ?004 ?112"
+   ]
+  },
+  {
+   "id": "perf-04",
+   "categorie": "batch",
+   "goulot": "io_disque",
+   "entree": "L'import nocturne prend 3 h au lieu de 40 min. Pendant l'import (vmstat / iostat) :\n- CPU user 9 %, system 4 %, iowait 64 %\n- disque nvme1 : %util 100 %, await 48 ms, écritures 210 Mo/s (fsync après chaque ligne)\n- RAM libre : 11 Gio ; réseau : 2 Mo/s",
+   "preuve_motifs": [
+    "iowait",
+    "64",
+    "%util",
+    "100 ?%",
+    "fsync",
+    "await"
+   ]
+  },
+  {
+   "id": "perf-05",
+   "categorie": "serveur",
+   "goulot": "verrou",
+   "entree": "Le service de tarification plafonne à 120 requêtes/s quelle que soit la charge ; CPU à 15 % sur 16 cœurs. Extrait d'un vidage de threads sous charge :\n- 46 threads « WAITING on <0x7f3a> (threading.Lock) cache_tarifs_lock » dans tarifs.py:88 recalculer_si_perime()\n- 2 threads RUNNING\nBase de données : 3 % CPU, latence 2 ms.",
+   "preuve_motifs": [
+    "lock",
+    "verrou",
+    "46",
+    "cache_tarifs_lock",
+    "waiting"
+   ]
+  },
+  {
+   "id": "perf-06",
+   "categorie": "memoire",
+   "goulot": "memoire",
+   "entree": "Le worker de notifications est redémarré par le superviseur toutes les ~6 h. Mesures :\n- RSS : 310 Mo au démarrage, +210 Mo par heure, linéaire, jusqu'à la limite de 1,5 Go\n- CPU : 4 %, disque et réseau négligeables\n- tracemalloc (top) : notifications/cache.py:31 — 1,1 Go, 2,3 millions de blocs (dict _historique jamais purgé)",
+   "preuve_motifs": [
+    "rss",
+    "210",
+    "_historique",
+    "fuite",
+    "tracemalloc",
+    "cache\\.py",
+    "jamais purg"
+   ]
+  }
+ ]
+}

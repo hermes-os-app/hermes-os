@@ -1,0 +1,53 @@
+# lfm25-audio-1.5b-128k — RETIRE du disque le 2026-09-17, aucun role de
+# routage assigne. L'integration audio a ete tentee pour de bon (paquet
+# officiel `liquid-audio`, pas seulement ce tag Ollama) : la synthese
+# casse sur ce materiel (appel `.cuda()` code en dur dans le detokenizer
+# de `liquid-audio` 1.3.0, quel que soit le device demande) et la
+# transcription, bien que fonctionnelle sur CPU par la bibliotheque
+# native, n'apporte rien sur `faster-whisper` deja en place tout en
+# coutant une infrastructure neuve. Voir le commentaire complet dans
+# `config/models.yaml` et la section dediee dans docs/model-selection.md.
+# Cette recette reste ici au cas ou une version future de `liquid-audio`
+# corrige le chemin de decodage CPU — un tag perdu ne doit pas etre une
+# recette perdue.
+#
+# Base : LiquidAI/LFM2.5-Audio-1.5B-GGUF, architecture `lfm2`, 1,17 Md,
+# contexte natif 128000, capacites tools/completion/vision/audio (modele
+# audio-natif de bout en bout, pas un pipeline ASR+TTS separe). Projecteur
+# CLIP-style + tokenizer + vocodeur dedies, tous auto-cables par le pull
+# hf.co. Quantification Q4_0 — 915 Mio sur le disque (le seul quant reel
+# proche de "Q4" dans ce depot ; il n'existe pas de Q4_K_M pour ce modele).
+#
+#   ollama pull hf.co/LiquidAI/LFM2.5-Audio-1.5B-GGUF:Q4_0
+#   ollama create lfm25-audio-1.5b-128k -f config/modelfiles/lfm25-audio-1.5b-128k.Modelfile
+#
+# ## Le palier retenu
+#
+#   65536   : 2,96 Gio totale, 0 % deport CPU, 391 tok/s (texte simple)
+#   131072  : 3,91 Gio totale, 0 % deport CPU, 378 tok/s   <- retenu
+#             (servi a 128000, plafond architectural reel)
+#
+# Empreinte minuscule compare aux autres modeles de cette campagne — 1,17
+# Md de parametres. Reponse texte simple validee via /api/chat.
+#
+# ## Ce qui n'a PAS ete valide : la modalite audio elle-meme
+#
+# `backend/voice/` (speech_to_text.py, text_to_speech.py) est une
+# abstraction Whisper/Piper deja en place, et ce modele-ci n'y a aucun
+# adaptateur — il ne s'agit pas d'un provider ASR/TTS separe mais d'un
+# modele audio-vers-audio de bout en bout, un paradigme different.
+#
+# Trouvaille reelle : Ollama 0.33.3 expose bien un endpoint compatible
+# OpenAI `/v1/audio/transcriptions`, et il reconnait ce tag (repond
+# HTTP 400 « audio file is empty » sur un fichier vide plutot qu'un 404
+# route-inconnue) — un chemin d'integration concret existe donc, non
+# implemente. L'implementer demanderait un nouveau provider dans
+# `backend/voice/`, qui est un chantier distinct de cette campagne de
+# catalogue : non entrepris ici.
+#
+# Aucun axe du catalogue mesure (BenchStore.AXES) ne s'applique a une
+# modalite audio ; seul `capacite` (contexte/VRAM) est enregistre.
+
+FROM hf.co/LiquidAI/LFM2.5-Audio-1.5B-GGUF:Q4_0
+
+PARAMETER num_ctx 131072

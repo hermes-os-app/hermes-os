@@ -1,0 +1,26 @@
+[Unit]
+Description=Hermes OS frontend
+After=hermes-os-backend.service
+Wants=hermes-os-backend.service
+# Redémarrer le backend redémarre le cockpit, qui se reconstruit si ses sources ont changé (lanceur).
+PartOf=hermes-os-backend.service
+
+# L'icône près de l'horloge part avec le cockpit et lui survit : c'est elle qui sait le relancer.
+Wants=hermes-os-icone.service
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=%h/.local/bin/hermes-os-frontend
+Restart=on-failure
+RestartSec=2
+# next dev's own process forwards signals unreliably; KillMode=control-group
+# Une reconstruction (`next build`) se fait avant d'écouter : elle prend 2 à 5 min.
+TimeoutStartSec=infinity
+# (systemd's default) sends SIGTERM straight to the whole cgroup instead of
+# relying on that forwarding, so a stop actually terminates the dev server.
+TimeoutStopSec=10
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

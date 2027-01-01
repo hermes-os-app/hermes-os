@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Installer Hermes OS</title>
+<style>
+  body { margin: 0; padding: 28px 22px 40px; background: #0a0605; color: #f3e6d6; font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 440px; margin: 0 auto; }
+  img { display: block; width: 96px; height: 96px; margin: 0 auto 14px; border-radius: 22px; }
+  h1 { margin: 0 0 22px; text-align: center; font-size: 25px; }
+  section { margin: 0 0 26px; }
+  h2 { margin: 0 0 8px; font-size: 18px; }
+  p { margin: 8px 0; color: #c9b8a5; }
+  a { display: block; padding: 16px; border-radius: 12px; background: #ff7a28; color: #1a0a02; font-weight: 700; text-align: center; text-decoration: none; }
+  b { color: #f3e6d6; letter-spacing: .12em; }
+  [hidden] { display: none; }
+</style>
+<main>
+  <img src="icone.png" alt="">
+  <h1>Hermes OS sur ce téléphone</h1>
+  <p id="autre" hidden>L'application n'existe que pour Android pour l'instant.</p>
+  <div id="etapes">
+    <section>
+      <h2>1. Installe l'application</h2>
+      <a href="hermes-os.apk" download>Installer</a>
+      <p>Le téléphone te préviendra deux fois : que le fichier peut être dangereux, puis que ton navigateur installe une application. C'est normal hors du Play Store. Accepte si ce QR vient bien de ton PC.</p>
+    </section>
+    <section>
+      <h2>2. Reviens ici et relie-la</h2>
+      <a id="relier" href="#">Relier à mon PC</a>
+      <p id="code">Si rien ne s'ouvre, ouvre Hermes OS et tape ce code : <b></b></p>
+    </section>
+  </div>
+</main>
+<script>
+  // Le code est dans le fragment de l'adresse : il n'a pas quitté ce téléphone.
+  const p = new URLSearchParams(location.hash.slice(1)), pc = p.get("pc") || "", code = p.get("code") || "";
+  const bon = /^[0-9a-f]{64}$/.test(pc) && /^[A-Z0-9]{4,16}$/.test(code);
+  document.getElementById("relier").href = bon ? "hermes-os://relier?pc=" + pc + "&code=" + code : "#";
+  document.getElementById("relier").hidden = !bon;
+  document.querySelector("#code b").textContent = bon ? code.replace(/(.{4})(?=.)/g, "$1 ") : "";
+  document.getElementById("code").hidden = !bon;
+  if (/iPhone|iPad/.test(navigator.userAgent)) { document.getElementById("autre").hidden = false; document.getElementById("etapes").hidden = true; }
+</script>
+</html>

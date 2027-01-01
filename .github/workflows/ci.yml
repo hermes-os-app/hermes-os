@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/omarchy-native-integration, feat/omarchy-control-plane]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  HERMES_HOME: /home/runner/.hermes
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      # Le `.venv` du dépôt, comme sur la machine cible (CLAUDE.md) :
+      # `packaging/omarchy/install.sh` appelle `$ROOT/.venv/bin/python`, et
+      # sept tests d'installation échouaient sur un runner qui installait
+      # dans le Python système (sonde du 2026-10-07).
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+
+      # `backend/mission/site_statique.py` ouvre les sites livrés dans
+      # Chromium. Sans navigateur il rend `ran: False` — honnête en
+      # production, mais ses tests exigent la mesure (2026-10-08).
+      - name: Install Chromium for site verification
+        run: .venv/bin/python -m playwright install --with-deps chromium
+
+      # Le bac à sable de la batterie CODE (`backend/benchmark_suite/sandbox.py`)
+      # exige bwrap, ou unshare en repli. Le runner n'a pas bwrap, et l'AppArmor
+      # d'Ubuntu 24.04 interdit les espaces de noms utilisateur non privilégiés
+      # (`unshare: write failed /proc/self/uid_map`) : 47 tests CODE échouaient
+      # sans qu'aucune ligne de code de modèle n'ait tourné.
+      - name: Provision the code sandbox (bubblewrap, user namespaces)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap ffmpeg
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --unshare-all --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /lib64 /lib64 /usr/bin/true
+
+      - name: Provision Hermes Agent, la version livrée (installer/paquet.py)
+        run: |
+          rm -rf "$HERMES_HOME/hermes-agent"
+          commit=$(sed -n 's/^AGENT_COMMIT = "\(.*\)"/\1/p' installer/paquet.py)
+          git init -q "$HERMES_HOME/hermes-agent"
+          git -C "$HERMES_HOME/hermes-agent" fetch -q --depth 1 https://github.com/NousResearch/hermes-agent.git "$commit"
+          git -C "$HERMES_HOME/hermes-agent" checkout -q FETCH_HEAD
+          # Par `uv` et son verrou, comme son installateur : `pip` seul ne sait pas résoudre ses versions.
+          python -m pip install -q uv
+          (cd "$HERMES_HOME/hermes-agent" && UV_PROJECT_ENVIRONMENT="$PWD/venv" uv sync -q --frozen --no-dev --extra acp --python 3.14)
+          test -f "$HERMES_HOME/hermes-agent/cli.py"
+          test -x "$HERMES_HOME/hermes-agent/venv/bin/python"
+
+      - name: Run test suite
+        run: .venv/bin/python -m pytest -q --disable-warnings --maxfail=20 -rf
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build
+        run: npm run build

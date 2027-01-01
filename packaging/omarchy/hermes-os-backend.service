@@ -1,0 +1,19 @@
+[Unit]
+Description=Hermes OS backend
+After=network.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=%h/.local/bin/hermes-os-backend
+Restart=on-failure
+RestartSec=2
+# Short and explicit: without start-at-login (install.sh --sans-demarrage)
+# this unit is stopped on every app close (hermes-os-session), a hung shutdown must not make closing the app feel
+# broken. KillMode=control-group (systemd's default) also matters here: it
+# sends SIGTERM to the whole cgroup, not just the tracked PID.
+TimeoutStopSec=20
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

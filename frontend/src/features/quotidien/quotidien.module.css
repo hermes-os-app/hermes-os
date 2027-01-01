@@ -1,0 +1,47 @@
+/* L'espace Quotidien. La page elle-même (phrase, scène, colonnes) vient de `components/braise/scene.module.css` ; ici, ce qui
+   n'existe que dans ses fiches et ses volets. Couleurs du thème seulement. */
+/* Un jour passé reste lisible, il ne demande plus rien. */
+.passe { opacity: 0.55; }
+.passe:hover, .passe:focus-within { opacity: 1; }
+.plat { width: 100%; min-height: 32px; padding: 4px 8px; border: 1px solid var(--line-2); border-radius: 4px; background: transparent; color: var(--hermes-text-bright); font: inherit; font-size: 15px; }
+.plat::placeholder { color: var(--hermes-muted); }
+.plat:hover { border-color: var(--line-2); }
+.plat:focus { border-color: var(--ember); outline: 0; background: var(--hermes-bg-deep); }
+.note { font-size: 13px; color: var(--hermes-muted); }
+.evenements { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.evenement { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.evenement time { font-variant-numeric: tabular-nums; color: var(--hermes-muted); }
+.croix { min-width: 28px; min-height: 28px; color: var(--hermes-muted); }
+.croix:hover { color: var(--alarm); }
+.ajout { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.bloc { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.bloc h3 { font-size: 15px; color: var(--hermes-text-bright); }
+.rayon { margin-top: 16px; }
+.rayon h3 { font-size: 13px; color: var(--hermes-muted); margin-bottom: 2px; }
+.article { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 15px; cursor: pointer; }
+.article input { width: 18px; height: 18px; accent-color: var(--ember); }
+.article span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.article small { font-size: 13px; color: var(--hermes-muted); }
+.fait span { text-decoration: line-through; color: var(--hermes-muted); }
+.repas { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.repas input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--ember); }
+.recettes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; margin-top: 16px; }
+.recettes ol { margin: 8px 0 0 18px; list-style: decimal; font-size: 14px; display: grid; gap: 4px; }
+.reglages { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 14px; }
+.reglages label { display: grid; gap: 4px; font-size: 13px; color: var(--hermes-muted); }
+
+@media (max-width: 700px) {
+  .article, .plat, .croix { min-height: 44px; }
+}
+
+/* Ce qui relie Quotidien au dehors (`relies.tsx`). */
+.relie { display: grid; gap: 12px; padding: 4px 0 18px; }
+.relie > button { justify-self: start; }
+.appareil { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; padding: 4px 0; font-size: 14px; }
+.appareil > span { flex: 1 1 200px; min-width: 0; }
+.relier { display: grid; gap: 10px; max-width: 560px; justify-items: start; }
+.champ { display: grid; grid-template-columns: minmax(110px, 170px) minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; font-size: 14px; }
+.papier { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+.corps { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; max-height: 340px; overflow-y: auto; }
+@media (max-width: 700px) { .champ { grid-template-columns: 1fr; gap: 4px; } }

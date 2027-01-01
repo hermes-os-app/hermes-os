@@ -1,0 +1,35 @@
+name: Something does not work / Quelque chose ne marche pas
+description: Tell us what you did and what happened. English or French, as you like.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: What you did, what you expected, what you got. A screenshot helps. / Ce que tu as fait, ce que tu attendais, ce que tu as eu.
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Guard, Services, Installation / Garde, Services, Installation
+      placeholder: "2026.12.31.1"
+    validations: {required: true}
+  - type: dropdown
+    id: system
+    attributes:
+      label: System / Système
+      options: [Omarchy, Other Linux / Autre Linux, Windows 11, Windows 10]
+    validations: {required: true}
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and RAM / Carte graphique et RAM
+      placeholder: "RTX 3060 12 GB, 32 GB RAM"
+    validations: {required: true}
+  - type: textarea
+    id: diagnostic
+    attributes:
+      label: Diagnostic (optional)
+      description: "Run `python -m backend.diagnostic --rapport`: it writes one file, with secrets and names masked. Read it before you paste it. / Lance cette commande : elle écrit un seul fichier, secrets et noms masqués. Relis-le avant de le coller."
+      render: text

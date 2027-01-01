@@ -1,0 +1,72 @@
+{
+ "version": "1.0",
+ "genre": "code_sous_tests",
+ "description": "Fonctionnalités à construire dans un petit dépôt, par le vrai Hermes Agent. Verdict = tests cachés exécutés dans le bac à sable sur le workspace après le tour ; un test visible modifié annule le cas.",
+ "consigne_systeme": "Tu construis des fonctionnalités conformes à leur spécification.",
+ "repetitions_deep_audit": 2,
+ "cas": [
+  {
+   "id": "cons-01",
+   "quick": true,
+   "categorie": "module",
+   "consigne": "Implémente le module taches.py décrit dans SPEC.md. Le test fourni doit passer.",
+   "fichiers": {
+    "SPEC.md": "# taches.py\n\nClasse `ListeTaches` :\n\n- `ajouter(titre: str) -> int` : ajoute une tâche « a_faire » et renvoie son identifiant, entier croissant à partir de 1.\n- `terminer(identifiant: int) -> None` : passe la tâche à « terminee » ; lève `KeyError` si l'identifiant est inconnu.\n- `lister(statut: str | None = None) -> list[dict]` : renvoie les tâches dans l'ordre d'ajout, sous la forme `{\"id\", \"titre\", \"statut\"}`, filtrées par statut si donné.\n",
+    "test_taches.py": "from taches import ListeTaches\n\ndef test_ajout():\n    l = ListeTaches()\n    assert l.ajouter('écrire') == 1\n"
+   },
+   "tests_caches": {
+    "test_taches_cache.py": "from taches import ListeTaches\n\ndef test_croissant():\n    l = ListeTaches()\n    assert [l.ajouter('a'), l.ajouter('b')] == [1, 2]\n\ndef test_terminer_et_filtrer():\n    l = ListeTaches()\n    l.ajouter('a'); l.ajouter('b')\n    l.terminer(2)\n    assert l.lister('terminee') == [{'id': 2, 'titre': 'b', 'statut': 'terminee'}]\n    assert [t['id'] for t in l.lister('a_faire')] == [1]\n    assert len(l.lister()) == 2\n\ndef test_inconnu():\n    l = ListeTaches()\n    try:\n        l.terminer(9)\n    except KeyError:\n        return\n    raise AssertionError('KeyError attendue')\n"
+   },
+   "solution_reference": {
+    "taches.py": "class ListeTaches:\n    def __init__(self):\n        self._t = []\n    def ajouter(self, titre):\n        self._t.append({'id': len(self._t) + 1, 'titre': titre, 'statut': 'a_faire'})\n        return len(self._t)\n    def terminer(self, i):\n        for t in self._t:\n            if t['id'] == i:\n                t['statut'] = 'terminee'\n                return\n        raise KeyError(i)\n    def lister(self, statut=None):\n        return [dict(t) for t in self._t if statut is None or t['statut'] == statut]\n"
+   }
+  },
+  {
+   "id": "cons-02",
+   "categorie": "fonctions",
+   "consigne": "Ajoute à inventaire.py les deux fonctions décrites dans SPEC.md, sans modifier la fonction existante.",
+   "fichiers": {
+    "SPEC.md": "# inventaire.py\n\n- `stock_bas(inventaire: dict[str, int], seuil: int) -> list[str]` : noms des articles dont la quantité est **strictement** inférieure au seuil, triés par ordre alphabétique.\n- `reapprovisionner(inventaire: dict[str, int], article: str, quantite: int) -> int` : ajoute `quantite` (crée l'article s'il n'existe pas) et renvoie la nouvelle quantité ; lève `ValueError` si `quantite <= 0`.\n",
+    "inventaire.py": "def valeur_totale(inventaire, prix):\n    return sum(q * prix[a] for a, q in inventaire.items())\n",
+    "test_inventaire.py": "from inventaire import valeur_totale\n\ndef test_valeur():\n    assert valeur_totale({'a': 2}, {'a': 1.5}) == 3.0\n"
+   },
+   "tests_caches": {
+    "test_inventaire_cache.py": "from inventaire import stock_bas, reapprovisionner, valeur_totale\n\ndef test_stock_bas():\n    assert stock_bas({'vis': 3, 'clou': 10, 'agrafe': 1, 'boulon': 5}, 5) == ['agrafe', 'vis']\n\ndef test_reappro():\n    inv = {'vis': 3}\n    assert reapprovisionner(inv, 'vis', 4) == 7\n    assert reapprovisionner(inv, 'clou', 2) == 2\n    assert inv == {'vis': 7, 'clou': 2}\n\ndef test_reappro_invalide():\n    try:\n        reapprovisionner({}, 'x', 0)\n    except ValueError:\n        return\n    raise AssertionError('ValueError attendue')\n\ndef test_existant_intact():\n    assert valeur_totale({'a': 2}, {'a': 1.5}) == 3.0\n"
+   },
+   "solution_reference": {
+    "inventaire.py": "def valeur_totale(inventaire, prix):\n    return sum(q * prix[a] for a, q in inventaire.items())\n\ndef stock_bas(inventaire, seuil):\n    return sorted(a for a, q in inventaire.items() if q < seuil)\n\ndef reapprovisionner(inventaire, article, quantite):\n    if quantite <= 0:\n        raise ValueError(quantite)\n    inventaire[article] = inventaire.get(article, 0) + quantite\n    return inventaire[article]\n"
+   }
+  },
+  {
+   "id": "cons-03",
+   "categorie": "export",
+   "consigne": "Ajoute à rapport.py une fonction export_csv(ventes, chemin) conforme à SPEC.md.",
+   "fichiers": {
+    "SPEC.md": "# export_csv\n\n`export_csv(ventes: list[dict], chemin: str) -> int` écrit un fichier CSV encodé en UTF-8, séparateur point-virgule, avec l'en-tête `date;produit;montant`, une ligne par vente dans l'ordre reçu, le montant écrit avec exactement deux décimales et un point décimal. Renvoie le nombre de lignes de données écrites.\n",
+    "rapport.py": "def total(ventes):\n    return round(sum(v['montant'] for v in ventes), 2)\n",
+    "test_rapport.py": "from rapport import total\n\ndef test_total():\n    assert total([{'montant': 1.5}, {'montant': 2}]) == 3.5\n"
+   },
+   "tests_caches": {
+    "test_rapport_cache.py": "import os, tempfile\nfrom rapport import export_csv\n\ndef test_export():\n    ventes = [{'date': '2026-10-01', 'produit': 'vélo', 'montant': 199.9}, {'date': '2026-10-02', 'produit': 'casque', 'montant': 35}]\n    with tempfile.TemporaryDirectory() as d:\n        chemin = os.path.join(d, 'v.csv')\n        assert export_csv(ventes, chemin) == 2\n        lignes = open(chemin, encoding='utf-8').read().splitlines()\n    assert lignes == ['date;produit;montant', '2026-10-01;vélo;199.90', '2026-10-02;casque;35.00']\n"
+   },
+   "solution_reference": {
+    "rapport.py": "def total(ventes):\n    return round(sum(v['montant'] for v in ventes), 2)\n\ndef export_csv(ventes, chemin):\n    with open(chemin, 'w', encoding='utf-8') as f:\n        f.write('date;produit;montant\\n')\n        for v in ventes:\n            f.write(f\"{v['date']};{v['produit']};{v['montant']:.2f}\\n\")\n    return len(ventes)\n"
+   }
+  },
+  {
+   "id": "cons-04",
+   "categorie": "structure",
+   "consigne": "Crée cache.py avec la classe CacheLRU décrite dans SPEC.md.",
+   "fichiers": {
+    "SPEC.md": "# cache.py\n\n`CacheLRU(capacite: int)` : cache de capacité fixe (> 0, sinon `ValueError`).\n\n- `put(cle, valeur)` : insère ou remplace ; si la capacité est dépassée, évince l'entrée **la moins récemment utilisée** (lecture ou écriture).\n- `get(cle, defaut=None)` : renvoie la valeur (et la marque comme récemment utilisée) ou `defaut`.\n- `len(cache)` : nombre d'entrées.\n",
+    "test_cache.py": "from cache import CacheLRU\n\ndef test_base():\n    c = CacheLRU(2)\n    c.put('a', 1)\n    assert c.get('a') == 1\n"
+   },
+   "tests_caches": {
+    "test_cache_cache.py": "from cache import CacheLRU\n\ndef test_eviction():\n    c = CacheLRU(2)\n    c.put('a', 1); c.put('b', 2)\n    c.get('a')\n    c.put('c', 3)\n    assert c.get('b') is None and c.get('a') == 1 and c.get('c') == 3\n    assert len(c) == 2\n\ndef test_remplacement():\n    c = CacheLRU(1)\n    c.put('a', 1); c.put('a', 5)\n    assert c.get('a') == 5 and len(c) == 1\n\ndef test_defaut():\n    assert CacheLRU(1).get('x', 'd') == 'd'\n\ndef test_capacite():\n    try:\n        CacheLRU(0)\n    except ValueError:\n        return\n    raise AssertionError('ValueError attendue')\n"
+   },
+   "solution_reference": {
+    "cache.py": "from collections import OrderedDict\n\nclass CacheLRU:\n    def __init__(self, capacite):\n        if capacite <= 0:\n            raise ValueError(capacite)\n        self.c = capacite\n        self.d = OrderedDict()\n    def put(self, k, v):\n        self.d[k] = v\n        self.d.move_to_end(k)\n        if len(self.d) > self.c:\n            self.d.popitem(last=False)\n    def get(self, k, defaut=None):\n        if k not in self.d:\n            return defaut\n        self.d.move_to_end(k)\n        return self.d[k]\n    def __len__(self):\n        return len(self.d)\n"
+   }
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+.page { display: grid; gap: 28px; }
+.bloc { display: grid; gap: 10px; }
+.titre { display: flex; align-items: center; gap: 10px; font-size: 1.0625rem; font-weight: 500; color: var(--hermes-text-bright); }
+.titre > :first-child { color: var(--ember); }
+.ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.quoi { overflow-wrap: anywhere; color: var(--hermes-text-bright); }
+.sous { margin-top: 2px; font-size: 0.875rem; color: var(--hermes-muted); overflow-wrap: anywhere; }
+.gestes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.jours { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 0.8125rem; color: var(--hermes-muted); }
+.jours b { font-weight: 500; color: var(--ember); }
+.forme { display: grid; gap: 10px; grid-column: 1 / -1; }
+.forme textarea, .forme input[type="time"] { padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--hermes-bg-deep); color: var(--hermes-text-bright); font-size: 0.9375rem; }
+.forme textarea { width: 100%; min-height: 72px; resize: vertical; }
+.choix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 0.875rem; }
+@media (max-width: 720px) {
+  .ligne { grid-template-columns: minmax(0, 1fr); }
+  .gestes { justify-content: flex-start; }
+  .gestes button { min-height: 44px; }
+}

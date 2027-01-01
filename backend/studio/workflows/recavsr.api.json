@@ -1,0 +1,71 @@
+{
+ "p_prefixe": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": "Studio-sans-projet/agrandis/plan"
+  },
+  "_meta": {
+   "title": "$prefixe"
+  }
+ },
+ "lire": {
+  "class_type": "LoadVideo",
+  "inputs": {
+   "file": ""
+  },
+  "_meta": {
+   "title": "$video"
+  }
+ },
+ "modele": {
+  "class_type": "ReCaVSRLoader",
+  "inputs": {
+   "transformer": "transformer.safetensors"
+  }
+ },
+ "vae": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "wan2.2_vae.safetensors"
+  }
+ },
+ "agrandir": {
+  "class_type": "ReCaVSRUpscale",
+  "inputs": {
+   "model": [
+    "modele",
+    0
+   ],
+   "video": [
+    "lire",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ],
+   "scale": 4.0,
+   "color_fix": "wavelet",
+   "seed": 42,
+   "decoder": "flashdecoder",
+   "kernels": "fast",
+   "kv_offload": false,
+   "encoder": "auto"
+  }
+ },
+ "sortie": {
+  "class_type": "SaveVideo",
+  "inputs": {
+   "video": [
+    "agrandir",
+    0
+   ],
+   "filename_prefix": [
+    "p_prefixe",
+    0
+   ],
+   "format": "auto",
+   "codec": "auto"
+  }
+ }
+}

@@ -1,0 +1,36 @@
+/* Les pièces communes à l'Atelier et à l'Arsenal : colonnes, tableaux, replis, jauges. Les tailles suivent la largeur du
+   tableau du canevas (requêtes de conteneur), pas celle de l'écran : un tableau étroit sur un grand écran s'empile aussi. */
+.deux { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
+@container (min-width: 900px) { .deux { grid-template-columns: minmax(0, 1fr) minmax(300px, 34%); } .deux > :last-child { border-left: 1px solid var(--hermes-border); padding-left: 32px; } }
+
+.defilant { overflow-x: auto; }
+.defilant:focus-visible { outline: 2px solid var(--hermes-sodium); outline-offset: 2px; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.table caption { text-align: left; }
+.table thead th { padding: 0 14px 8px 0; text-align: left; font-weight: 500; font-size: 0.8125rem; color: var(--hermes-muted); white-space: nowrap; vertical-align: bottom; }
+.table tbody th, .table tbody td { padding: 8px 14px 8px 0; border-top: 1px solid var(--line, var(--hermes-border)); text-align: left; font-weight: 400; vertical-align: middle; }
+.table :is(th, td):last-child { padding-right: 4px; }
+.table .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table tr[data-choisi="true"] > :first-child { box-shadow: inset 2px 0 0 var(--ember, var(--hermes-sodium)); }
+.table tr[data-choisi="true"] { background: color-mix(in srgb, var(--hermes-text) 5%, transparent); }
+.table :is(th, td):first-child { padding-left: 10px; }
+.ligneBouton { display: block; width: 100%; min-height: 32px; padding: 0; border: 0; background: transparent; text-align: left; color: var(--hermes-text-bright, var(--hermes-text)); font-size: 0.9375rem; cursor: pointer; }
+.ligneBouton:hover { color: var(--ember, var(--hermes-sodium)); }
+@container (max-width: 640px) { .secondaire { display: none; } }
+
+.repli > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0; border: 0; background: transparent; text-align: left; font-size: 0.875rem; color: var(--hermes-text); cursor: pointer; }
+.repli > button:hover { color: var(--hermes-text-bright, var(--hermes-text)); }
+.repli > button::before { content: ""; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; }
+.repli > button[aria-expanded="true"]::before { transform: rotate(45deg); }
+.repli > button small { font-size: 0.8125rem; color: var(--hermes-muted); }
+.repli > div { padding: 6px 0 8px 17px; }
+
+.jauge { display: grid; grid-template-columns: minmax(60px, 1fr) auto; align-items: center; gap: 10px; font: 0.8125rem var(--f-mono); color: var(--hermes-text); }
+.jauge > i { position: relative; display: block; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--hermes-text) 12%, transparent); overflow: hidden; }
+.jauge > i > b { position: absolute; inset: 0 auto 0 0; background: var(--jauge, var(--cendre-2, var(--hermes-muted))); }
+.jauge > i > em { position: absolute; inset: 0 auto 0 auto; width: 2px; background: var(--hermes-alarm); }
+
+@media (max-width: 900px) { .repli > button, .ligneBouton { min-height: 44px; } }
+
+.projets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
+@container (min-width: 760px) { .projets { grid-template-columns: 260px minmax(0, 1fr); } }

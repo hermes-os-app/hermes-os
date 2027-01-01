@@ -1,0 +1,182 @@
+From f309605ee8768d6629f6eb74227aac158c37d08a Mon Sep 17 00:00:00 2001
+From: Hermes OS <noreply@hermes-os.invalid>
+Date: Sun, 27 Sep 2026 13:18:11 +0200
+Subject: [PATCH] Read a second source: Hermes OS's voice mode
+
+Hermes OS publishes its voice state in its own runtime file,
+$XDG_RUNTIME_DIR/hermes-os/voice-hud.json, in voxtype's vocabulary. The
+bridge now shows whichever source is listening: a fresh busy feed wins,
+otherwise voxtype exactly as before. A feed older than 3 s is idle, so a
+producer that dies mid-sentence does not pin the card on screen.
+---
+ OmakoeModel.js       | 39 ++++++++++++++++++++++++++++++++++++++-
+ VoxtypeBridge.qml    | 40 ++++++++++++++++++++++++++++++++++++----
+ tests/model-tests.js | 24 ++++++++++++++++++++++++
+ 3 files changed, 98 insertions(+), 5 deletions(-)
+
+diff --git a/OmakoeModel.js b/OmakoeModel.js
+index ed18ca8..d570cab 100644
+--- a/OmakoeModel.js
++++ b/OmakoeModel.js
+@@ -134,7 +134,44 @@ function mapVoxtypeState(raw) {
+ }
+ 
+ 
+-// ------------------------------------------------------- the transformation
++// ------------------------------------------------------- a second source
++
++// voxtype is not the only thing on this machine that listens. Hermes OS runs
++// its own voice mode and publishes the same vocabulary in its own runtime
++// file — never in voxtype's, which belongs to a running daemon:
++//
++//   $XDG_RUNTIME_DIR/hermes-os/voice-hud.json
++//   {"source":"hermes-os","state":"recording","peak":0.21,"rms":0.04,"vad":1,"ts_ms":...}
++//
++// One card, whichever of them is listening. The feed carries its own clock:
++// a producer that dies mid-sentence leaves "recording" on disk, and only the
++// date tells the truth, so a feed older than this is idle.
++var EXTERNAL_STALE_MS = 3000
++
++// A feed line, or null. A half-written or foreign file is no feed at all.
++function parseFeed(text) {
++  try {
++    var f = JSON.parse(String(text === undefined || text === null ? "" : text))
++    if (!f || typeof f !== "object" || typeof f.ts_ms !== "number") return null
++    return {
++      state: mapVoxtypeState(f.state),
++      peak: typeof f.peak === "number" && isFinite(f.peak) ? f.peak : 0,
++      ts: f.ts_ms
++    }
++  } catch (e) {
++    return null
++  }
++}
++
++// Which source the card shows. A fresh feed that is listening or transcribing
++// wins; otherwise voxtype, exactly as before — so with no feed on disk the
++// card behaves as it always has.
++function pickSource(voxState, voxPeak, feed, nowMs) {
++  var fresh = feed !== null && feed !== undefined && nowMs - feed.ts <= EXTERNAL_STALE_MS
++  if (fresh && (feed.state === "recording" || feed.state === "transcribing"))
++    return { state: feed.state, peak: feed.peak, source: "external" }
++  return { state: voxState, peak: voxPeak, source: "voxtype" }
++}
+ 
+ // One pitch for everything on the card. The meter's cells and the word's
+ // blocks are the same size and sit on the same grid, which is what lets a cell
+diff --git a/VoxtypeBridge.qml b/VoxtypeBridge.qml
+index dfa80fa..a0e8a23 100644
+--- a/VoxtypeBridge.qml
++++ b/VoxtypeBridge.qml
+@@ -1,6 +1,7 @@
+ import QtQuick
+ import Quickshell
+ import Quickshell.Io
++import "OmakoeModel.js" as Model
+ 
+ // Everything Omakoe needs from voxtype, and nothing more.
+ //
+@@ -18,14 +19,45 @@ import Quickshell.Io
+ Item {
+   id: root
+ 
+-  property string state: "idle"
+-  property real peak: 0
++  // What the card shows: voxtype's own state and levels, unless a second
++  // source (OmakoeModel.pickSource) is listening right now.
++  readonly property var picked: Model.pickSource(root.voxState, root.voxPeak, root.feed, root.now)
++  property string state: picked.state
++  property real peak: picked.peak
++
++  property string voxState: "idle"
++  property real voxPeak: 0
+   property real rms: 0
+   property bool speech: false
+   property bool audioConnected: false
+ 
+   readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") + "/voxtype"
+ 
++  // Hermes OS's voice mode, in voxtype's vocabulary, from its own runtime
++  // file. The producer rewrites it on every audio frame while it listens.
++  property var feed: null
++  property double now: Date.now()
++
++  FileView {
++    id: feedFile
++    path: Quickshell.env("XDG_RUNTIME_DIR") + "/hermes-os/voice-hud.json"
++    watchChanges: true
++    onFileChanged: reload()
++    onLoaded: {
++      root.feed = Model.parseFeed(text())
++      root.now = Date.now()
++    }
++  }
++
++  // Staleness needs a clock, but only while the feed claims to be busy: an
++  // idle feed costs nothing.
++  Timer {
++    running: root.feed !== null && root.feed.state !== "idle"
++    interval: 500
++    repeat: true
++    onTriggered: root.now = Date.now()
++  }
++
+   // The daemon rewrites this file on every transition.
+   FileView {
+     id: stateFile
+@@ -34,7 +66,7 @@ Item {
+     onFileChanged: reload()
+     onLoaded: {
+       var t = text().trim()
+-      root.state = t.length ? t : "idle"
++      root.voxState = t.length ? t : "idle"
+     }
+   }
+ 
+@@ -51,7 +83,7 @@ Item {
+           var f = JSON.parse(line)
+           if (f.status !== undefined) { root.audioConnected = f.status === "connected"; return }
+           if (f.peak !== undefined) {
+-            root.peak = f.peak
++            root.voxPeak = f.peak
+             root.rms = f.rms === undefined ? 0 : f.rms
+             root.speech = f.vad === 1
+           }
+diff --git a/tests/model-tests.js b/tests/model-tests.js
+index 4fb894f..7a80812 100755
+--- a/tests/model-tests.js
++++ b/tests/model-tests.js
+@@ -341,6 +341,30 @@ ok('the bar is two rows: one is a hairline, three is a block', Model.SCAN_ROWS =
+   }
+ }
+ 
++
++// ---- a second source -----------------------------------------------------
++// Hermes OS publishes its voice mode in its own file. With no feed the card is
++// exactly voxtype's; a fresh busy feed takes it; a dead producer's feed does
++// not keep the card on screen.
++{
++  const now = 1_000_000
++  const feed = (state, ageMs, peak = 0.3) =>
++    Model.parseFeed(JSON.stringify({ source: 'hermes-os', state, peak, rms: 0.1, vad: 1, ts_ms: now - ageMs }))
++  const pick = (f, vox = 'idle') => Model.pickSource(vox, 0.05, f, now)
++
++  eq('no feed: voxtype decides', pick(null, 'recording').state, 'recording')
++  eq('no feed: voxtype peak', pick(null, 'recording').peak, 0.05)
++  eq('fresh recording feed shows', pick(feed('recording', 100)).state, 'recording')
++  eq('fresh feed brings its own peak', pick(feed('recording', 100)).peak, 0.3)
++  eq('fresh transcribing feed shows', pick(feed('transcribing', 100)).state, 'transcribing')
++  eq('idle feed leaves voxtype in charge', pick(feed('idle', 100), 'recording').state, 'recording')
++  eq('a feed left recording by a dead producer is ignored',
++     pick(feed('recording', Model.EXTERNAL_STALE_MS + 1)).state, 'idle')
++  eq('unknown feed states are idle', pick(feed('dancing', 100)).state, 'idle')
++  eq('half-written file is no feed', Model.parseFeed('{"state":"recor'), null)
++  eq('empty file is no feed', Model.parseFeed(''), null)
++  eq('a feed without a clock is no feed', Model.parseFeed('{"state":"recording"}'), null)
++}
+ for (const f of failures) console.error('  FAIL ' + f)
+ console.log(`  ${checks - failures.length}/${checks} checks passed`)
+ process.exit(failures.length ? 1 : 0)
+-- 
+2.55.0
+

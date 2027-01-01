@@ -1,0 +1,26 @@
+name: It runs on my card / Ça tourne sur ma carte
+description: Good or bad news, both help. The table of tested cards comes from here.
+title: "[card] "
+labels: [hardware]
+body:
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card(s) / Carte(s) graphique(s)
+      placeholder: "2 x RTX 3090 24 GB"
+    validations: {required: true}
+  - type: input
+    id: rest
+    attributes:
+      label: Processor, RAM, system / Processeur, RAM, système
+    validations: {required: true}
+  - type: input
+    id: model
+    attributes:
+      label: Model proposed, and its speed / Modèle proposé, et sa vitesse
+      description: Arsenal, Models, then the model's sheet / Arsenal, Modèles, puis la fiche du modèle
+  - type: textarea
+    id: notes
+    attributes:
+      label: What worked, what did not / Ce qui a marché, ce qui a échoué
+    validations: {required: true}

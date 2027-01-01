@@ -1,0 +1,1953 @@
+# Model catalogue and routing configuration for Hermes Ollama.
+#
+# This file is the single source of truth for which Ollama model tag is used
+# for which role. Nothing in backend code should hardcode a model name —
+# always resolve it through this file (see backend/core/router.py).
+#
+# ── 2026-08-15 (HOS-108): every role but `embedding` pointed at a tag that
+# no longer existed. ────────────────────────────────────────────────────────
+#
+# The model cleanup renamed 21 tags down to 11, baking each model's real
+# served context into its name, and this file was never updated. Ollama
+# answered `/api/chat` with 404 for every role; `/chat` returned HTTP 200
+# with an empty stream, so the Assistant tab showed silence rather than an
+# error. Eight tests in test_chat_audit.py had been reporting it for hours
+# and were dismissed as machine contention until the suite was finally run
+# on an idle machine.
+#
+# Every figure below now comes from a campaign in this repository —
+# backend/model_intelligence/, results in the bench store, visible in the
+# Models tab. Nothing here is extrapolated, and nothing is a vendor claim.
+#
+#   model                 VRAM     ctx    tok/s   code  agent  reason  vision
+#   gpt-oss-20b-128k      13.03G    64k     94.1    100   3/3   4/4 85s    —
+#   qwen3.6-35b-128k     13.68G   128k     89.3     88   3/3   4/4 114s  3/3
+#   muse-glimmer-64k     13.06G    64k     27.9     94   3/3   4/4 188s   —
+#   ornith-9b-256k       13.50G   256k     68.2     36   3/3   4/4 125s  3/3
+#   gemma4-12b-256k      12.24G   256k     48.8     36   3/3   4/4 426s  3/3
+#   lfm2.5-2.6b-125k      2.05G    16k    187.6     28   3/3   3/4       —
+#   qwen3-embedding:0.6b   0.6G     2k       —       —    —      —        —
+#
+# PÉRIMÉ au 2026-09-17 pour `ornith-9b-256k` (remplacé par
+# ornith-1.5-9b-192k), et pour tous les tags de ce tableau autres que
+# `gpt-oss-20b-128k` : aucun n'était installé sur cette machine avant la
+# campagne du 2026-09-17 (voir docs/MODELES.md). La colonne
+# `code` de ce tableau vient d'un barème par paliers (bench_score.py),
+# **pas** des neuf épreuves de scripts/banc_code.py utilisées dans la
+# nouvelle campagne — les deux échelles ne sont pas comparables, voir le
+# docstring de banc_code.py. Ne pas mélanger les deux colonnes.
+#
+# ── Un modele de recours, hors du travail courant ─────────────────────────
+#
+#   qwen3.8-27b-iq3s-64k      13.10G*    64k      8.7    8/9   3/3     —        —
+#
+#   Note de code mesuree sur le meme banc que gpt-oss, qui fait **9/9** en
+#   92,7 tok/s sans deborder : sur le code, gpt-oss domine sur les trois
+#   axes a la fois. Le seul avantage residuel de Qwen3.8 est la fenetre —
+#   262 144 en natif contre 65 536 — au prix de 4,7 tok/s a 128k.
+#
+# * mesure au compteur GPU du processus ; il **deborde de 20 %** sur CPU a
+#   64k (3,48 Gio sur 17,43). C'est assume : ce modele ne sert pas le
+#   travail courant. 8/9 au banc de code est la meilleure note jamais
+#   relevee ici — il reussit `top_k_efficace` (chronometre) et
+#   `compteur_concurrent` (contention reelle), et echoue seulement sur
+#   `parseur_expressions`, quatre niveaux plus bas. Un trou isole, pas un
+#   plafond.
+#
+#   Le prix du contexte, mesure : 20 % de deport et 8,7 tok/s a 64k,
+#   36,8 % et 4,7 tok/s a 128k. Doubler la fenetre coute la moitie de la
+#   vitesse ; 64k est le point d'equilibre.
+#
+#   AMENDE le 2026-09-26 : ce qui precede reste la mesure reelle du
+#   2026-09-17 (banc a neuf epreuves, kernel stock, ctk/ctv non encore
+#   optimises), pas une opinion perimee a effacer. Deux choses ont change
+#   depuis : la vitesse reelle au catalogue llama.cpp actuel est 20,3 tok/s
+#   a 64k (ctk=q4_0/ctv=f16, mesure plus bas dans ce fichier), pas 8,7 —
+#   l'ecart avec gpt-oss (92,7 tok/s) reste large mais n'est plus d'un
+#   facteur dix ; et le deficit de raisonnement qui plafonnait le score de
+#   ce modele (reasoning_effort/reasoning_budget_tokens jamais fixes,
+#   laissant le raisonnement manger tout `max_tokens`) est corrige — voir
+#   backend/benchmark_suite/profiles.py. Sur cette base, Qwen3.8 a recu un
+#   role : `orchestrator`, `code`, `code_agentic`, `reasoning`, `security`
+#   ci-dessous, mesures Full sur le Benchmark Suite canonique, pas sur ce
+#   banc a neuf epreuves. `standard` reste explicitement exclu — mesure a
+#   75,0 global / 78,1 % fiabilite / 7 timeouts sur 32 quand on l'y
+#   soumet, sa fenetre de 65536 ne tenant pas la longue-contexte calibree
+#   pour Ornith (196608) ; `vision`/`embedding` restent hors de portee
+#   structurelle (pas de projecteur vision, pas un modele d'embedding).
+#
+# Deux autres modeles de la campagne du 2026-09-17 (docs/MODELES.md)
+# sont catalogues sans role, pour la meme raison structurelle — ni l'un ni
+# l'autre n'ameliore un role deja tenu par un modele mesure superieur :
+#
+#   `qwen35-9b-128k` — le modele de base dont Ornith 1.5 (`standard`)
+#   derive par continued pretraining/RL ; mesure inferieur a son propre
+#   descendant sur le code par l'editeur. Recette :
+#   config/modelfiles/qwen35-9b-128k.Modelfile.
+#
+#   `lfm25-audio-1.5b-128k` — RETIRE du disque le 2026-09-17 apres mesure
+#   reelle de son integration dans `backend/voice/` (paquet officiel
+#   `liquid-audio` 1.3.0, la version alors la plus recente sur PyPI) :
+#
+#   * TTS : casse a coup sur. `LFM2AudioProcessor.decode()` instancie son
+#     detokenizer audio avec un `.cuda()` code en dur
+#     (`liquid_audio/processor.py`), quel que soit le `device="cpu"` donne
+#     au modele et au processeur — `AssertionError: Torch not compiled
+#     with CUDA enabled`, reproduit directement. Rien cote appelant ne
+#     peut contourner un appel code en dur dans la dependance ; un
+#     correctif upstream serait necessaire.
+#   * ASR : fonctionne reellement sur CPU par la bibliotheque Python
+#     native — 0,81 s pour un clip trivial apres ~7,5 s de chargement du
+#     modele une fois. Mais `liquid-audio` exige Python >= 3.12 (le
+#     `.venv` du depot est en 3.11) et PyTorch CPU (~1,5 Gio installes) :
+#     realiser cette latence en production demanderait un processus dedie
+#     qui garde le modele charge, une nouvelle piece d'infrastructure pour
+#     dupliquer une capacite que `faster-whisper` fournit deja a 0 Gio de
+#     VRAM et sans dependance neuve. Non adopte : gain marginal, cout
+#     d'infrastructure reel.
+#   * Alternative testee : l'endpoint OpenAI-compatible d'Ollama
+#     `/v1/audio/transcriptions` reconnait ce tag et repond correctement
+#     sur un vrai fichier audio (confirme par requete directe) — mais
+#     charger ce modele sur la carte evincerait le modele de mission
+#     resident (`OLLAMA_MAX_LOADED_MODELS=1`), un cout que le chemin CPU
+#     de faster-whisper n'a pas.
+#
+#   Rien de tout cela ne rend le modele "mauvais" : c'est une limite de
+#   `liquid-audio` 1.3.0 sur du materiel sans CUDA, mesuree une fois pour
+#   ne pas la re-decouvrir. A reconsiderer si une version future du
+#   paquet corrige le chemin de decodage CPU.
+#
+# VRAM is the real figure read from the inference process's GPU counter,
+# not `/api/ps` — that endpoint reports the weights only and understates
+# the total by several GB, always in the direction that makes a second
+# model look loadable when it is not.
+#
+# ── Ce que `vram_gb` signifie exactement (A-18) ────────────────────────
+#
+# Une empreinte n'est pas une propriete du modele seul : elle depend du
+# **contexte servi**, parce que le cache KV est alloue a la taille de la
+# fenetre. Le meme tag mesure 2,02 Gio a 16k et 4,33 a 128k.
+#
+# Deux consommateurs posent deux questions differentes, et un seul
+# chiffre ne peut pas repondre aux deux :
+#
+#   `vram_gb`     — ce que ce **role** coute a son propre `num_ctx`, en
+#                   gibioctets, mesure au compteur canonique (A-15). C'est
+#                   ce que le **routeur** lit : il choisit un modele en
+#                   sachant a quelle fenetre il le servira.
+#
+#   `vram_gb_max` — le pire cas que ce **tag** puisse servir, avec
+#                   `vram_gb_max_num_ctx` pour dire a quelle fenetre.
+#                   Absent quand les deux coincident, ce qui est le cas de
+#                   tous les roles sauf ceux de `lfm2.5-8b-a1b-128k`
+#                   (`swift`/`double_check`, depuis le 2026-09-17). C'est
+#                   ce que l'**admission** retient.
+#
+# Pourquoi l'admission a besoin du pire cas : `_vram_gb_for` est indexe par
+# tag et sert a **reserver** avant de charger. Il ne sait pas quel chemin
+# demandera le modele, et le harnais agentique passe par `/v1`, qui ne
+# transporte pas `num_ctx`. Une empreinte mesuree a une fenetre plus
+# etroite que celle qui sera servie fait retenir moins que ce qui se
+# charge — et le plafond de 95 % protege alors un chiffre qui n'existe
+# pas.
+#
+# C'est une **estimation declaree**, pas une mesure de l'execution en
+# cours : la mesure, c'est R-6 (`runs.vram_machine_*`). Les deux ne se
+# confondent pas — voir CLAUDE.md, « quatre grandeurs, quatre noms ».
+#
+# ── Les tags sont construits, pas tires tels quels ────────────────────────
+#
+# Aucun modele de ce tableau n'existe sous ce nom chez son editeur : chaque
+# tag est derive d'un modele de base par un Modelfile qui releve `num_ctx`
+# (l'endpoint /v1 qu'emprunte Hermes Agent ne transporte pas ce parametre —
+# c'est donc la, et nulle part ailleurs, que la fenetre se decide).
+#
+# Ces recettes vivent desormais dans `config/modelfiles/`. Elles n'y etaient
+# pas : quand `ornith-9b-256k` a ete supprime par erreur, plus rien dans le
+# depot ne disait de quel modele de base il venait, ni avec quelle
+# quantification. Un tag perdu ne doit pas etre un modele perdu.
+#
+# ── `always_loaded` asks for more than the runtime grants ──────────────────
+#
+# The flag sends `keep_alive: -1`, which stops a model expiring for
+# idleness. It does not survive another model being requested:
+# OLLAMA_MAX_LOADED_MODELS is 1 on this machine, so exactly one model is
+# resident at a time and every role switch evicts the previous one.
+#
+# The flag is kept, not deleted. §22 ("conserve les modèles rapides en
+# mémoire") is a real requirement, test_always_loaded_models.py guards it,
+# and the setting is one environment variable away. What was wrong was
+# reading this file as though swift and the embedding model were warm.
+#
+# backend/runtime/model_guard.py now reports the contradiction at startup
+# rather than leaving it to a comment nobody rereads.
+#
+# Raising the limit needs this arithmetic, measured on 15.5 GiB of usable
+# VRAM: swift at 16k costs 2.05 GiB and the embedding model 0.6, leaving
+# 12.85 — which is 0.18 GiB less than gpt-oss needs at 64k. Two of the
+# three fit; three do not.
+#
+# ── Reuse is free only when it is not also a downgrade ─────────────────────
+#
+# The router used to reuse any resident candidate. With one resident model
+# that made answer quality depend on the order tasks arrived in: an
+# `extraction` served by swift left swift loaded, and the next
+# `conversation` got the 2.6B model instead of `standard`, recorded only as
+# "already loaded".
+#
+# The candidate lists below are ordered by cost preference, not by quality —
+# `conversation` puts the cheap fallback second and the expensive
+# alternative third — so the order alone cannot tell a downgrade from an
+# upgrade. `tier` can, and the router now compares it: a resident model is
+# reused when its tier is at least that of the candidate that would
+# otherwise be loaded, and skipped when it is below.
+#
+# Reusing the orchestrator for a conversation therefore still happens — it
+# is a free upgrade. Reusing swift no longer does. And when nothing fits
+# VRAM at all, any resident model still wins, because everything is going to
+# offload anyway and a reload costs 11-27 s for nothing.
+#
+# Tier scale: turbo < standard < quality < powerful (backend/core/router.py).
+
+roles:
+  swift:
+    # Le modèle de la conversation courte est celui que l'opérateur garde chargé : une réponse éclair ne vaut rien si elle
+    # commence par un chargement. L'ancien (`lfm2.5-24b-a2b-64k`) est archivé depuis le 2026-11-13 ; ce fichier le nommait
+    # encore jusqu'au 2026-12-23, et seule la surcharge locale de l'opérateur cachait le rôle mort. L'essai DSpark et les
+    # mesures des modèles précédents sont dans docs/MODELES.md.
+    model: bonsai2.5-27b-mtp-196k
+    tier: turbo
+    vram_gb: 11.85
+    always_loaded: true
+    num_ctx: 196608
+    description: Ultra-fast routing and classification.
+
+  standard:
+    # 2026-11-27 : Ornith 1.5 9B retiré du disque (décision de l'opérateur) ; Bonzai 2.5 prend la conversation : 196k,
+    # rappel 5/5 aux cinq paliers, 44 tok/s à 2k (experiments/bonsai-2.5/). Arsenal sert Gyro S 131k depuis le 2026-11-15.
+    model: bonsai2.5-27b-mtp-196k
+    tier: standard
+    # 2026-09-28 (décision de l'opérateur) : Ornith avec sa couche MTP
+    # embarquée, KV q8_0/q8_0. Même note STANDARD (83,3 après correction du
+    # validateur `choice`), génération 74 tok/s contre 43, pic 14,21 Gio
+    # contre 14,46 (experiments/kv-reel). Garde les 192k : c'est le seul
+    # modèle généraliste qui dépasse 128k. Les tâches exigeantes passent à
+    # `standard_qualite` par la table de routage.
+    # Ornith 1.0 -> 1.5 (2026-09-17, campagne complete dans
+    # docs/MODELES.md). Q8_0 au lieu du Q5_K_M de 1.0 : plus lourd,
+    # ce qui deplace le palier de contexte utilisable de 256k a 128k sur
+    # cette carte — 13,90 Gio a 128k, 0 % de deport CPU, 45,4 tok/s ; 256k
+    # deborde a 27 % et est rejete. Agentique 2/3, raisonnement 4/4 en 80 s.
+    # Code 5/9 au banc a neuf epreuves (scripts/banc_code.py) — deux des
+    # epreuves les plus dures (planificateur_taches, compteur_concurrent)
+    # ont chacune bloque ~58 min dans un raisonnement qui ne conclut jamais
+    # ("réponse vide", tronquee) : un trait mesure de la lignee qwen35
+    # continued-pretrain de ce depot, pas une anomalie isolee — voir
+    # qwen35-9b-128k plus bas, meme comportement sur un simple ping sans
+    # `think:false`.
+    #
+    # Recette : config/modelfiles/ornith-1.5-9b-192k.Modelfile.
+    # ornith-9b-256k (Ornith 1.0) est retire : tag et Modelfile supprimes
+    # une fois 1.5 mesure et valide.
+    vram_gb: 11.85
+    # 2026-09-26, user decision: roles serve their model's measured
+    # maximum window (catalog `context_max`), no per-task cap.
+    num_ctx: 196608
+    description: General conversation, writing, extraction.
+
+
+  # 2026-09-28 (décision de l'opérateur : garder les deux modèles
+  # standard, chacun sur ce qu'il fait le mieux). Qwen3.8-27B IQ2_S à tête
+  # MTP, KV q4_0/q4_0, 131072 : 93,8 au Full STANDARD (corrigé) contre 83,3
+  # pour Ornith, gagnés sur les tâches difficiles et expertes. Plus lent à
+  # lire un prompt (~330 contre ~1 350 tok/s) : réservé à la rédaction, aux
+  # résumés longs et à la recherche. Le harnais (Hermes Agent), lui, garde
+  # le modèle de `standard` pour toute la session (voir
+  # _modele_du_role_standard) ; ce rôle se choisit alors dans le Model
+  # Picker.
+  standard_qualite:
+    # Inkling depuis le 2026-12-23, choix de l'opérateur : le 27B IQ2_S décrit au-dessus est archivé depuis le 2026-11-13.
+    # 2026-12-29, répartition validée par l'opérateur : Mistral : 7,63 en rédaction, première note du banc (Inkling : 3,83).
+    model: mistral-5-nano-compact-262k
+    tier: quality
+    vram_gb: 14.3
+    num_ctx: 262144
+    description: Rédaction, résumés longs et recherche — la qualité avant la vitesse.
+
+  chat_long:
+    # Le dernier recours d'une conversation que les autres fenêtres refusent. Spark-X2.6-4B le tenait (524288, rappel 3/3 à
+    # 521k) ; son fichier est archivé depuis le 2026-11-13 et l'opérateur l'a écarté pour ses réponses. Le rôle nommait
+    # encore Spark ici jusqu'au 2026-12-23 : un modèle absent, corrigé seulement par le réglage local de l'opérateur.
+    # 2026-12-24 : Qwen4 remplace Gyro 262k (décision de l'opérateur) : un million de jetons, rappel 5/5 à pleine profondeur. Il
+    # demande 15,4 Gio de RAM ; refusé, la conversation garde les autres modèles de sa chaîne.
+    # 2026-12-29, répartition validée par l'opérateur : Agent-Venus à un million de jetons, rappel 5/5 à cinq profondeurs ; Qwen4 le tenait depuis le 2026-12-24.
+    # 2026-12-30 (décision de l'opérateur) : Swift-Heretic remplace Agent-Venus (6,25 contre 5,57 au banc) ; 512k lui suffisent.
+    model: swift-heretic-35b-512k
+    tier: standard
+    vram_gb: 14.83
+    num_ctx: 524288
+    description: Chat à très long contexte (jusqu'à 512 000 jetons), quand les autres fenêtres ne suffisent plus.
+
+  perception:
+    model: wevisone-vl-4b
+    tier: standard
+    # 2026-10-31 : banc experiments/perception/mesure.py (images générées, vérité connue, 3 essais par épreuve, réponses
+    # brutes relues) — WeVisOne 18/18 contre 15/18 pour Saluki 27B : comptage de formes (Saluki rend 5 cercles rouges
+    # au lieu de 4, trois fois sur trois), boîtes englobantes de deux boutons (IoU ≥ 0,5, 3/3), lignes d'un tableau,
+    # lecture d'un dialogue. Il pointe chaque objet (`<point>`, coordonnées 0-1000) puis donne le total, en 0,5-1 s
+    # contre 1,7-2,4 s. Perception seulement (détection, comptage, localisation, lecture d'interface) : la description
+    # et le raisonnement sur une image restent au rôle `vision`.
+    vram_gb: 10.2
+    num_ctx: 65536
+    description: Perception d'images (comptage, localisation, lecture d'interface), 4B rapide.
+
+  orchestrator:
+    # 2026-11-27 : qwen3.8-27b-iq3s-mtp-64k retiré du disque (décision de l'opérateur) ; le défaut suit Arsenal (Gyro S 131k).
+    # 2026-12-29, répartition validée par l'opérateur : Mistral : outils 5,99, raisonnement 7,63 (Gyro : 3,44 et 5,99).
+    model: mistral-5-nano-compact-262k
+    # 2026-09-28 (décision de l'opérateur) : même 27B IQ3_S, variante à tête
+    # MTP, KV q4_0/q4_0. Full REASONING 96,9 / CODE 96,2 / ORCHESTRATOR 100
+    # contre 96,9 / 96,9 / 100, génération 45 tok/s contre 24, pic 14,16
+    # Gio (experiments/kv-reel). L'historique ci-dessous parle de l'IQ3_S.
+    tier: quality
+    # Remplace gpt-oss-20b-128k (2026-09-26) : Hermes Benchmark Suite Full,
+    # avec le correctif reasoning_effort=low/reasoning_budget_tokens=900
+    # (voir backend/benchmark_suite/profiles.py) — qwen3.8-27b-iq3s-64k
+    # global=100, reliability=100, 0 timeout, frontier=8/8 (run
+    # bench_94832d5dce77) contre gpt-oss-20b-128k global=84.6,
+    # frontier_sustained=4 sur la meme batterie. Mesure sans ambiguite en
+    # faveur de Qwen3.8 pour ce role.
+    vram_gb: 14.3
+    num_ctx: 262144
+    # 2026-09-26 : promu du sweep benchmark (profiles.py) vers le chemin de
+    # production — Qwen3.8 raisonnait sans budget sur ce rôle jusqu'ici
+    # (voir CLAUDE.md "Contexte Ollama" et backend/core/router.py). "high"
+    # n'existe pas pour ce modèle (son template Jinja n'accepte que
+    # {low, medium, xhigh}, HTTP 500 sinon) — measured low/900 = même
+    # qualité que medium/1200 en Quick, plus rapide.
+    description: Planning, decomposition, orchestration (Hermes Prime).
+
+  code:
+    # 2026-11-27 : qwen3.8-27b-iq3s-mtp-64k retiré du disque (décision de l'opérateur) ; le défaut suit Arsenal (Gyro S 131k).
+    # 2026-12-29, répartition validée par l'opérateur : Mistral : code 7,63 (Gyro : 5,06).
+    model: mistral-5-nano-compact-262k
+    # 2026-09-28 (décision de l'opérateur) : même 27B IQ3_S, variante à tête
+    # MTP, KV q4_0/q4_0. Full REASONING 96,9 / CODE 96,2 / ORCHESTRATOR 100
+    # contre 96,9 / 96,9 / 100, génération 45 tok/s contre 24, pic 14,16
+    # Gio (experiments/kv-reel). L'historique ci-dessous parle de l'IQ3_S.
+    tier: quality
+    # Replaces gpt-oss-20b-128k (2026-09-26), consolidating onto one
+    # resident model across orchestrator/code/code_agentic/reasoning/
+    # security. Benchmark Suite Full, reasoning_effort=medium/
+    # reasoning_budget_tokens=1800 (the CODE-specific profile,
+    # profiles.py): global=90.6, reliability=100, 0 timeout, frontier=8/8
+    # (run bench_8adf530e71cc) — gpt-oss-20b-128k still measures higher on
+    # this exact battery (global=97.2, see CHANGELOG), a real gap this
+    # switch accepts in exchange for a single hot model across every
+    # thinking role and zero reload latency between them.
+    vram_gb: 14.3
+    num_ctx: 262144
+    # 2026-09-26 : sans ce budget fini, 5/7 tâches CODE mesurées finissaient
+    # finish_reason=length avec 0 caractère de contenu — le raisonnement
+    # consommait tout `max_tokens` (profiles.py, sweep complet). 1800 sits
+    # above every measured converging reasoning length under medium.
+    description: Code analysis, generation, refactoring.
+
+  code_agentic:
+    # 2026-11-27 : qwen3.8-27b-iq3s-mtp-64k retiré du disque (décision de l'opérateur) ; le défaut suit Arsenal (Gyro S 131k).
+    # 2026-12-29, répartition validée par l'opérateur : Mistral : code 7,63, outils 5,99 (Gyro : 5,06 et 3,44).
+    model: mistral-5-nano-compact-262k
+    # 2026-09-28 (décision de l'opérateur) : même 27B IQ3_S, variante à tête
+    # MTP, KV q4_0/q4_0. Full REASONING 96,9 / CODE 96,2 / ORCHESTRATOR 100
+    # contre 96,9 / 96,9 / 100, génération 45 tok/s contre 24, pic 14,16
+    # Gio (experiments/kv-reel). L'historique ci-dessous parle de l'IQ3_S.
+    tier: quality
+    # Same model as `code` on purpose, same reasoning as before this
+    # switch: one resident model, no reload latency on the hot path. Same
+    # reasoning budget as `code` for the same reason (2026-09-26) — no
+    # dedicated agentic-coding battery exists to measure a different one.
+    vram_gb: 14.3
+    num_ctx: 262144
+    description: Agentic coding, autonomous file editing.
+
+  reasoning:
+    # 2026-11-27 : qwen3.8-27b-iq3s-mtp-64k retiré du disque (décision de l'opérateur) ; le défaut suit Arsenal (Gyro S 131k).
+    # 2026-12-29, répartition validée par l'opérateur : Mistral : raisonnement 7,63 (Gyro : 5,99).
+    model: mistral-5-nano-compact-262k
+    # 2026-09-28 (décision de l'opérateur) : même 27B IQ3_S, variante à tête
+    # MTP, KV q4_0/q4_0. Full REASONING 96,9 / CODE 96,2 / ORCHESTRATOR 100
+    # contre 96,9 / 96,9 / 100, génération 45 tok/s contre 24, pic 14,16
+    # Gio (experiments/kv-reel). L'historique ci-dessous parle de l'IQ3_S.
+    tier: quality
+    # Replaces gpt-oss-20b-128k (2026-09-26). Benchmark Suite Full, with
+    # the reasoning-budget fix (reasoning_effort=low/
+    # reasoning_budget_tokens=900 — REASONING never received the CODE fix
+    # before this pass, see profiles.py): global=96.9, reliability=100,
+    # 0 timeout, frontier=8/8 (run bench_ed99765f480e) — an exact tie with
+    # gpt-oss-20b-128k on this same battery (global=96.9, reliability=100,
+    # 0 timeout, frontier=8/8), so the switch is decided by the same
+    # single-resident-model argument as `code`/`code_agentic`, not by a
+    # quality difference. qwen3.6-35b-128k (the role's original,
+    # pre-2026-09-17 assignment) remains a real open question this switch
+    # does not resolve — see the historical note this replaced.
+    vram_gb: 14.3
+    num_ctx: 262144
+    # 2026-09-26 : REASONING n'avait jamais reçu le correctif CODE (voir
+    # profiles.py) — la référence historique protégée par CLAUDE.md avec
+    # son propre timeout tournait sans budget. low/900 confirmé à l'échelle
+    # Full : global=96.9, 0 timeout (bench_ed99765f480e), contre 1 timeout
+    # avant le correctif.
+    description: Chain-of-thought reasoning, verification (Veritas).
+
+  reasoning_escalation:
+    # 2026-12-24 : Qwen4 remplace Tiel (décision de l'opérateur). Il écrit un peu plus vite, lit moins vite, tient un million de jetons.
+    # 2026-12-29, répartition validée par l'opérateur : Muse : 7,63 aussi, et un autre modèle que `reasoning` : redemander au même rendrait la même erreur.
+    model: muse-glimmer-1.5-30b-262k
+    tier: powerful
+    # 2026-09-26 : remappé sur un modèle réellement installé (décision
+    # utilisateur). gpt-oss-20b plutôt que Qwen3.8-27B Q2_K_XL, sur la
+    # Benchmark Suite : raisonnement Full 96,9 avec 100 % sur les tâches
+    # expert (Qwen3.8-27B IQ3 du rôle `reasoning` : 96,9 / 87,5 ; Q2_K_XL
+    # 68,8 / 0), 131072 de contexte au lieu de 65536, 66,9 tok/s au lieu
+    # de 20,3. Une vraie escalade sur l'expert et le contexte, pas un
+    # repli. L'historique ci-dessous date d'avant ce remappage.
+    # ENCORE DANGLING au 2026-09-17 : muse-glimmer-64k n'est pas installe
+    # sur cette machine et ne fait pas partie des huit modeles de la
+    # campagne du 2026-09-17 (voir docs/MODELES.md). Le backend
+    # rapporte l'erreur au demarrage (model_guard.py) — c'est attendu et
+    # documente, pas un defaut silencieux. Aucun des huit modeles
+    # nouvellement mesures n'est un candidat credible pour une escalade
+    # "powerful" : a reprovisionner dans un chantier dedie.
+    vram_gb: 14.05
+    # 2026-09-26, user decision: roles serve their model's measured
+    # maximum window (catalog `context_max`), no per-task cap.
+    num_ctx: 262144
+    description: Deep reasoning escalation. Slow by design, use sparingly.
+
+  vision:
+    # 2026-10-22 (décision de l'opérateur) : Saluki 27B remplace qwen3.5-9b-vl.
+    # Vision mesurée le jour même : MMMU-Pro rapide 12/13 (2 délais dépassés sur
+    # 15, qcamp_5cbb85e2a9f6), trois captures d'interface justes, pic 13,80 Gio.
+    # Non mesuré : le Full VISION (32 tâches) où qwen3.5-9b-vl fait 75,0 % ; l'essai
+    # se fait sur une vraie tâche. Retour arrière : model: qwen3.5-9b-vl-128k.
+    # 2026-11-27 : saluki-27b-iq2-mtp-128k retiré du disque (décision de l'opérateur) ; Bonzai 2.5 avec projecteur remplace Saluki : rappel 5/5 à 129k, pic 13,06 Gio.
+    # 2026-12-29, répartition validée par l'opérateur : Heretic : 5,99 en images (Bonsai vision : 5,06, épreuves incomplètes). Sans la RAM de ses experts, `repli_ram` rend Bonsai vision.
+    # 2026-12-30 (décision de l'opérateur) : Heretic quitte le disque ; la version légère de Swift-Heretic voit (6,3 en images) et
+    # laisse la RAM à ComfyUI.
+    model: swift-heretic-35b-262k
+    tier: quality
+    # 2026-09-28 : remplace qwen3-vl-4b-64k. Full VISION (32 tâches, même
+    # task_set_hash 53b956ec) : 75,0 % contre 65,6, fiabilité 100, zéro
+    # timeout ; pic 13,41 Gio net à 131072 contre 15,31 à 65536 — deux
+    # fois la fenêtre pour 1,9 Gio de moins, sous la marge d'admission
+    # (90 %, 14,39 Gio — la note plus bas dit 95 % à tort ; passée à 95 %
+    # le 2026-09-28 au §9.1, décision de l'opérateur). La capacité de
+    # mission reste à 0 sur cette carte : elle suit le rôle le plus lourd,
+    # désormais gpt-oss-20b-128k (15,04). Le 27B IQ2_S + mmproj BF16, testé
+    # le même jour, fait 71,9 % pour 14,41 Gio. Les six échecs communs aux
+    # deux Qwen3.5 ont été recomptés à la main sur les images générées :
+    # l'attendu est juste, ce sont de vraies erreurs d'un encodeur partagé.
+    # L'historique ci-dessous concerne l'ancien modèle.
+    # Remplace gemma4-12b-256k (2026-09-17, campagne dans
+    # docs/MODELES.md) — gemma4-12b-256k n'etait de toute facon
+    # plus installe. Vision 4/6 au banc a six epreuves (compte exact sur
+    # deux epreuves de comptage, erreur off-by-one sur les deux autres) —
+    # projecteur CLIP embarque, cable automatiquement par le pull hf.co.
+    # 64k seulement : 15,31 Gio a 0 % de deport CPU sur une carte a 15,98,
+    # 128k deborde a 42 % — quasiment aucune marge sur ce modele.
+    #
+    # ATTENTION — consequence reelle, mesuree : a la marge de securite de
+    # 95 % qu'applique ResourceManager, 15,984 * 0,95 = 15,185 Gio < 15,31.
+    # [CORRIGÉ 2026-09-28 : la marge est 90 % (DefaultAllocationPolicy),
+    # 14,39 Gio — la conclusion tenait, le chiffre non.]
+    # `places_disponibles` rend **0** sur cette carte exacte pour ce role —
+    # voir test_concurrence_capacite.py::test_9_la_capacite_vient_du_
+    # gestionnaire_de_ressources. Ce role fonctionne seul en usage direct
+    # (chat/ModelPicker, verifie par le banc de vision), mais le portillon
+    # de `GraphExecutor` ne peut actuellement admettre aucune tache de
+    # mission a cette empreinte sur cette machine. A resoudre par un modele
+    # de vision plus leger, ou en assouplissant la marge pour ce role
+    # specifique — non fait ici, hors perimetre de cette campagne.
+    # 2026-09-27, décision de l'utilisateur : retour à 64k. À 77824, le
+    # modèle occupait 15,57 Gio sur 15,98 — trop près du plafond quand
+    # Hermes OS lui-même tourne (navigateur, compositeur) ; 65536 est la
+    # mesure à 15,31 Gio, 0 % de déport (docs/MODELES.md).
+    vram_gb: 14.83
+    num_ctx: 262144
+    description: Multimodal image/screenshot analysis (Hermes Eyes).
+
+  security:
+    # 2026-11-27 : qwen3.8-27b-iq3s-mtp-64k retiré du disque (décision de l'opérateur) ; le défaut suit Arsenal (Gyro S 131k).
+    # 2026-12-29, répartition validée par l'opérateur : Mistral : relecture 8,02, raisonnement 7,63 (Gyro : 6,39 et 5,99).
+    model: mistral-5-nano-compact-262k
+    # 2026-09-28 (décision de l'opérateur) : même 27B IQ3_S, variante à tête
+    # MTP, KV q4_0/q4_0. Full REASONING 96,9 / CODE 96,2 / ORCHESTRATOR 100
+    # contre 96,9 / 96,9 / 100, génération 45 tok/s contre 24, pic 14,16
+    # Gio (experiments/kv-reel). L'historique ci-dessous parle de l'IQ3_S.
+    tier: quality
+    # Same switch as `reasoning` (2026-09-26), same tag-sharing intent
+    # preserved: a verification that follows a reasoning step still finds
+    # the model already resident, no reload between them. Not separately
+    # benchmarked under this role (Benchmark Suite has no dedicated
+    # security battery) — riding on the REASONING/ORCHESTRATOR measurement
+    # above, the closest tested proxies for this role's actual task shape.
+    vram_gb: 14.3
+    num_ctx: 262144
+    # Même budget que `reasoning`/`orchestrator` (2026-09-26) — pas de
+    # batterie security dédiée pour mesurer un optimum propre à ce rôle.
+    description: Structured logical analysis, permission audit (Aegis).
+
+  embedding:
+    # 2026-11-13 : granite-embedding-r2-311m (Q8, pooling cls) remplace Qwen3-Embedding-4B — sur l'index réel, bon
+    # document dans les 40 premiers 23/32 contre 14/32, 0,55 Gio de RAM contre 5,6, 800 jetons/s sur les cœurs E contre
+    # ~25 (experiments/embedding-leger). Le choix vit dans ~/.config/hermes-os/environment (HERMES_EMBEDDING_GGUF,
+    # HERMES_EMBEDDING_POOLING, CHROMA_PATH) : l'index Qwen reste dans db/chroma pour le retour arrière.
+    model: granite-embedding-r2-311m
+    tier: turbo
+    # Corrigé le 2026-09-27 (G-46) : ce rôle ne coûte plus de VRAM du
+    # tout. Il n'est plus servi par Ollama (`qwen3-embedding-8b-4k`
+    # n'existait sur aucune des deux machines qui ont tenu ce fichier —
+    # jamais installé, jamais mesuré) ni par la rotation à un seul modèle
+    # de `LlamaServerManager` (port 8090). `hermes-os-embedding.service`
+    # le sert sur CPU, en résident, sur son propre port — voir
+    # backend/embeddings/client.py et
+    # experiments/specialises-cpu-vs-gpu/RAPPORT.md pour la mesure qui a
+    # décidé ce choix (CPU : ~0,1-0,4 s/requête, 0 Gio de VRAM ; GPU :
+    # swap du modèle de mission à chaque recherche mémoire).
+    vram_gb: 0.0
+    always_loaded: true
+    # Ni dans le catalogue `llamacpp:` (ce serait offrir de le forcer sur
+    # la rotation partagée du port 8090, ce qu'il ne doit jamais rejoindre)
+    # ni dans Ollama : `backend/runtime/model_guard.py::check_roles` ne
+    # doit donc pas le signaler « manquant » au démarrage (voir
+    # `backend/main.py`, qui filtre sur ce drapeau) — le signaler serait
+    # une fausse alerte, exactement l'inverse du "faux succès" que ce
+    # module existe pour éviter.
+    resident_service: true
+    # 4096 est delibere : chunk_text (backend/memory/semantic.py) decoupe
+    # par blocs de 512 mots (~700 tokens), tres loin de 4096 deja.
+    num_ctx: 4096
+    description: Text embeddings for RAG (CPU resident, hermes-os-embedding.service).
+
+  resume_fond:
+    model: lfm3-1.7b-agents
+    tier: turbo
+    # 2026-12-23 : LFM3-1.7B remplace LFM2.5-2.6B, dont le fichier avait été supprimé le 2026-10-31 (le lanceur visait
+    # donc un fichier absent). Même fichier que l'agent de Jarvis, mais son propre service sur le processeur. Mesuré
+    # (experiments/resume-lfm3) : souvenirs sans faux fait, 1,3 s par message ; résumé fidèle à 4 000 jetons, plus à 8 000.
+    # 2026-09-28 : résumé des anciens tours de conversation, servi en CPU
+    # pur par `hermes-os-resume.service` (port 8096), jamais par la
+    # rotation GPU — même raison que `embedding` : tout modèle de travail
+    # occupe ~14 Gio, et résumer sur la carte évincerait celui de la
+    # conversation. Mesuré (i5-13500, Q8_0) : 24,8 tok/s en génération,
+    # 91 tok/s de prompt ; 8 872 jetons d'historique réel résumés en ~2 min,
+    # fidèlement. `--reasoning-budget 0` obligatoire (sinon 1 500 jetons de
+    # raisonnement et aucun résumé). Voir backend/conversation/resume_fond.py.
+    vram_gb: 0.0
+    always_loaded: true
+    resident_service: true
+    num_ctx: 32768
+    description: Souvenirs tirés du chat, sur le processeur (hermes-os-resume.socket, endormi au repos).
+
+  double_check:
+    # Une vérification faite par un autre modèle que l'auteur trouve ce que l'auteur ne voit pas : Inkling, quand le code
+    # et le raisonnement passent par Gyro. L'ancien (`lfm2.5-24b-a2b-64k`) est archivé, comme pour `swift`.
+    # 2026-12-29, répartition validée par l'opérateur : Muse : relecture 7,63 (Inkling : 5,05), et jamais le modèle qui a exécuté (`mission/relais.py`).
+    model: muse-glimmer-1.5-30b-262k
+    tier: turbo
+    vram_gb: 14.05
+    num_ctx: 262144
+    description: Cheap parallel verification pass.
+
+  advanced_analysis:
+    # 2026-11-27 : gpt-oss-20b-128k retiré du disque (décision de l'opérateur) ; le défaut suit Arsenal (Gyro S 131k).
+    # 2026-12-29, répartition validée par l'opérateur : Mistral : raisonnement, contexte 7,63, relecture 8,02.
+    model: mistral-5-nano-compact-262k
+    tier: powerful
+    # 2026-09-26 : même remappage et mêmes mesures que
+    # `reasoning_escalation` (même tag, aucun rechargement entre les deux) ;
+    # code Full 97,2, orchestrateur 84,6.
+    # ENCORE DANGLING au 2026-09-17 : meme situation que
+    # `reasoning_escalation` (voir son commentaire) — qwen3.6-35b-128k
+    # n'est pas installe et hors du lot de huit modeles de cette campagne.
+    vram_gb: 14.3
+    # 2026-09-26, user decision: roles serve their model's measured
+    # maximum window (catalog `context_max`), no per-task cap.
+    num_ctx: 262144
+    description: Rare escalation for strategic/complex analysis.
+
+  reranker:
+    model: qwen3-reranker-0.6b
+    tier: turbo
+    # G-46 (2/2), 2026-09-27 : sur la rotation GPU à la demande (port 8090),
+    # comme `vision` — pas résident (voir roles.embedding pour le contraste :
+    # celui-ci swap volontairement le modèle de mission en place, mesuré
+    # ~2,5-4 s dans experiments/specialises-cpu-vs-gpu/RAPPORT.md, ce que le
+    # banc CPU-vs-GPU a jugé préférable au coût de préremplissage sur ce CPU).
+    # Qwen3-Reranker-4B.Q6_K.gguf, essayé d'abord, a été rejeté sur mesure
+    # directe (voir llamacpp.qwen3-reranker-0.6b ci-dessus et CHANGELOG) —
+    # non un choix de qualité, une conversion GGUF non fonctionnelle.
+    vram_gb: 2.45
+    num_ctx: 4096
+    description: Cross-encoder passage reranking, on-demand GPU swap.
+
+  ocr:
+    model: lightonocr-2-1b
+    tier: turbo
+    # G-46 (2/2), 2026-09-27 : même rotation à la demande. Distinct du rôle
+    # `vision` (Hermes Eyes, description/QA d'image) — un OCR dédié pour la
+    # fidélité du texte brut, mesuré exact sur une page réelle du dépôt
+    # (voir CHANGELOG). N'entre pas encore dans le pipeline
+    # backend/documents/extractor.py, qui refuse toujours les images en
+    # ligne — exposé pour l'instant via l'outil MCP extract_text_from_image
+    # / backend/agents/ocr.py, même geste que analyze_image pour vision.
+    vram_gb: 2.23
+    num_ctx: 8192
+    description: Dedicated OCR, on-demand GPU swap.
+
+# Routing matrix: task_type -> ordered candidate roles (first = default).
+# The router walks this list and picks the first role whose model is
+# already loaded or fits in currently available VRAM.
+#
+# 2026-09-28 : rédaction, résumés longs et recherche vont d'abord à
+# `standard_qualite` (27B IQ2_S, 128k), Ornith en second. `orchestrator`
+# (27B IQ3_S, 64k) retiré de ces lignes et de `conversation` : un modèle
+# déjà chargé d'un rang de qualité égal est réutilisé par le routeur, et
+# 64k est trop juste pour ces tâches (décision de l'opérateur).
+routing:
+  conversation: [standard, swift, standard_qualite, chat_long]
+  # 2026-09-28 : une conversation que Laya juge exigeante (réponse longue,
+  # nuancée, approfondie — question `exigeant`, seuil 0,6 mesuré, voir
+  # backend/integrations/laya/client.py). Le 27B d'abord, Ornith en repli
+  # et pour une requête plus longue que ses 128k.
+  conversation_exigeante: [standard_qualite, standard, chat_long]
+  classification: [swift]
+  writing: [standard_qualite, standard]
+  summary_short: [swift, standard]
+  summary_long: [standard_qualite, standard]
+  code_analysis: [code, standard]
+  code_generation: [code, code_agentic]
+  code_refactor: [code, reasoning]
+  reasoning: [reasoning, orchestrator, reasoning_escalation]
+  extraction: [swift, standard]
+  research: [standard_qualite, standard]
+  planning: [orchestrator, standard]
+  verification: [reasoning, security, reasoning_escalation]
+  embedding: [embedding]
+  rephrase: [swift, standard]
+  vision: [vision]
+  perception: [perception, vision]
+  reranker: [reranker]
+  ocr: [ocr]
+
+# `extraction` and `rephrase` now lead with `swift` rather than `standard`.
+# Measured: nine models out of ten reach the top extraction level, so the
+# axis does not discriminate on competence and the only real difference is
+# cost. lfm2.5 answers an extraction in 4.4 s where muse-glimmer takes
+# 13.3 — same verdict, a third of the time.
+
+# ── Le prix d'une bascule, mesuré (HOS-114, 2026-08-15) ────────────────────
+#
+# Sur 16 Go avec OLLAMA_MAX_LOADED_MODELS=1, un seul modèle est résident :
+# servir une tâche avec un autre veut dire décharger celui qui est là puis
+# charger le nouveau. Le routeur arbitrait sans connaître ce prix — il
+# changeait de modèle dès qu'un « meilleur » existait, que la tâche en ait
+# besoin ou non, et rien dans le journal ne disait ce que ça avait coûté.
+#
+# Chiffres : `load_duration` rapporté par Ollama, au contexte que chaque
+# rôle sert réellement (`num_ctx` ci-dessus), modèle déchargé avant la
+# mesure. Chacun est accompagné de son témoin à chaud — 0,27 à 0,65 s —
+# soit au moins un ordre de grandeur d'écart. Sans ce témoin, un
+# `load_duration` qui rapporterait la même chose chargé ou non n'aurait
+# rien mesuré du tout. Instrument : backend/model_intelligence/switch_bench.py.
+#
+# Décharger le modèle en place ajoute ~1,8 s : une bascule vaut donc à peu
+# près le chargement de la cible, qui domine largement.
+#
+# Muse Glimmer coûte deux fois — le plus lent à charger (24,1 s) *et* le
+# plus lent à générer (27,9 tok/s). C'est un rôle d'escalade, pas un défaut.
+# PÉRIMÉ au 2026-09-17 pour `gpt-oss-20b-128k` (tag recréé — mêmes poids
+# MXFP4 officiels, chiffre non rejoué) et pour les lignes retirées du
+# catalogue installé : `lfm2.5-2.6b-125k`, `gemma4-12b-256k`,
+# `ornith-9b-256k`, `qwen3.6-35b-128k`, `muse-glimmer-64k` ne correspondent
+# plus à un tag chargeable sur cette machine (voir les rôles
+# `reasoning_escalation`/`advanced_analysis` plus haut, et
+# docs/MODELES.md). Conservées à titre indicatif seulement.
+#
+# Nouvelles entrées mesurées le 2026-09-17, `load_duration` à froid rapporté
+# par Ollama (`/api/generate`, modèle déchargé avant la mesure) :
+bascule_s:
+  gemma4-12b-256k: 14.6
+  ornith-9b-256k: 15.3
+  qwen3.6-35b-128k: 20.2
+  gpt-oss-20b-128k: 20.9
+  muse-glimmer-64k: 24.1
+  ornith-1.5-9b-192k: 7.23
+  # 2026-09-28, llama.cpp, `load_s` du premier appel de chaque Full run
+  # (modèle précédent déchargé) — un échantillon chacun.
+  qwen3.8-27b-iq2s-mtp-128k: 6.56
+  # `load_s` des trois Full REASONING/CODE/ORCHESTRATOR du 2026-09-28
+  # (9,41 / 7,74 / 6,63, modèle précédent déchargé) : la médiane.
+  qwen3.8-27b-iq3s-mtp-64k: 7.74
+  # 2026-10-22, `chargement_s` de experiments/kv-reel/mesure.py à 131072 avec le projecteur de vision,
+  # un échantillon (7,1 s ; 11,2 s à 196608 le 2026-10-14, sans projecteur).
+  saluki-27b-iq2-mtp-128k: 7.1
+  saluki-27b-jarvis: 7.1
+  # 2026-11-27, `chargement_s` de experiments/kv-reel/mesure.py (fichier en cache), un échantillon chacun ; le rédacteur
+  # de Jarvis reprend le chiffre de Saluki, non mesuré à part.
+  bonsai2.5-27b-mtp-196k: 2.0
+  bonsai2.5-27b-vision-131k: 2.0
+  bonsai2.5-27b-jarvis: 7.1
+  # 2026-11-27, `chargement_s` de mesure.py (LlamaServerManager, jusqu'au modèle prêt), un échantillon chacun : devenus
+  # défauts de rôle quand les modèles qu'ils remplacent ont quitté le disque. Le lanceur de Gyro annonce `loaded` à 5,3 s.
+  tiel-coder-35b-a3b-mtp: 14.1
+  qwen3.8-flash-gyro-s-131k: 14.1
+  # `chargement_s` de experiments/moe-optimisation/verifier_hermes.py (2026-11-12, chemin de production, un échantillon).
+  qwen3.8-flash-gyro-s-262k: 14.0
+  # 2026-12-23, `chargement_s` de mesure.py à 262144 : 12,1 / 11,1 / 10,1, la médiane.
+  inkling-2-mini-sq15-262k: 11.1
+  # 2026-12-26, cinq démarrages à 65k, 131k et 262k : 26 à 35 s, la médiane.
+  mistral-5-nano-compact-262k: 27.0
+  # `chargement_s` d'experiments/vitesse-2026-12 à 1 048 576 : médiane de 33 chargements (8,6 à 44,0 s ; 10,9 au kv-reel).
+  qwen4-35b-a3b-compact-1m: 11.6
+  # Relevés du 2026-12-28 et du 2026-12-29 (experiments/kv-reel, essai de Jarvis).
+  swift-heretic-35b-512k: 26.7
+  swift-heretic-35b-262k: 13.0   # 10,1 à 13,1 s, trois chargements (2026-12-30)
+  muse-glimmer-1.5-30b-262k: 2.2
+  # `load_s` du Full STANDARD d'Ornith MTP (bench_15ad9f106984), un
+  # échantillon.
+  ornith-1.5-9b-mtp-192k: 3.43
+  # Mesuré sous llama.cpp (le backend primaire actuel), pas Ollama comme le
+  # reste de cette grille (switch_bench.py, HOS-114, est spécifique à
+  # Ollama et n'a pas de méthode équivalente pour llama.cpp) : un
+  # changement de rôle réel (MiMo résident -> qwen3.8-27b-iq3s-64k demandé) a
+  # pris 18,76 s de bout en bout, dont 9,68 s de première tâche
+  # d'inférence réelle une fois le modèle chargé — le reste, ~9,1 s, est
+  # attribué au déchargement+chargement. Un seul échantillon, pas de
+  # contrôle "chaud" isolé cette session (voir CoutBascule.credible pour
+  # ce que ce contrôle vaudrait) — à raffiner si ce chiffre s'avère
+  # pertinent pour une décision réelle de routage.
+  # G-46 (2/2), 2026-09-27 : chargement isolé mesuré (boucle de sondage
+  # /health à 1 s près, pas switch_bench.py — llama.cpp, comme
+  # qwen3.8-27b-iq3s-64k ci-dessus), modèle de mission déchargé avant.
+  qwen3-reranker-0.6b: 1.0
+  lightonocr-2-1b: 2.0
+  # 2026-10-31 : `chargement_s` de experiments/kv-reel/mesure.py (resultats.jsonl), un échantillon chacun — le 24B
+  # (sweep-2026-10-14) est le plus lent : 13 Go de poids.
+  lfm2.5-24b-a2b-64k: 20.1
+  spark-x2.6-4b: 2.0
+  wevisone-vl-4b: 3.0
+  minicpm-ocr-1.0-q8: 2.0
+
+# ── Ce que cette grille ne décide pas encore ───────────────────────────────
+#
+# Router *par difficulté* — servir une tâche simple avec un modèle moins
+# cher quand le catalogue montre qu'il suffit — demande de savoir qu'une
+# tâche est simple. Ce classificateur existe mais n'a aucun appelant (voir
+# ROADMAP.md, « Sélection automatique du modèle »). Tant
+# qu'il n'est pas branché, une règle qui prétendrait juger la difficulté
+# jugerait en fait le `task_type`, ce que la table `routing` fait déjà.
+#
+# Cette grille rend donc d'abord le coût *visible* : `RoutingDecision`
+# porte le prix de la décision et le journal d'audit le garde. Un arbitrage
+# qu'on ne peut pas chiffrer après coup ne peut pas se corriger.
+
+# Generation parameters by context sensitivity (see cahier des charges §22.2).
+generation_defaults:
+  critical:
+    temperature: 0.2
+    top_p: 0.9
+  standard:
+    temperature: 0.6
+    top_p: 0.95
+  creative:
+    temperature: 0.85
+    top_p: 0.95
+
+# Reasoning ("think") per task type — §22.1.
+#
+# Measured on RX 6800 with qwen3.5:9b, model warm, same prompt:
+#   think=False -> 675 / 705 / 697 ms to the first *content* token
+#   think=True  -> 4 223 / 4 405 ms
+# The first token of any kind arrives in ~660 ms either way; the gap is
+# entirely the reasoning phase, which chat_stream does not yield — so the
+# user sees nothing for ~3.5 s. The Tier 2 budget is 3 s (§22.1), which
+# is why T3 was failing.
+#
+# Reasoning is kept where it changes the answer (code, planning,
+# verification, security) and dropped where it only adds silence
+# (conversation, classification, extraction). The resolved value is
+# carried on the RoutingDecision and recorded in the audit log, so a task
+# type missing from this map is visible rather than silently downgraded.
+#
+# The model this was measured on no longer exists; the numbers are kept
+# because the mechanism they describe — reasoning is silence, and silence
+# has a budget — is a property of the streaming path, not of that model.
+# ── llama.cpp catalog (Ollama -> llama.cpp migration) ───────────────────
+#
+# Additive, deliberately not merged into `roles:` above: that structure is
+# backend/core/router.py's schema, exercised by its own tests, and none of
+# it needed to change to add an inference engine. This section is read by
+# backend/runtime/llamacpp_catalog.py only.
+#
+# Every `context`/`ctk`/`ctv`/tok/s figure below is a real `llama-bench`
+# measurement on this machine (RX 6800/gfx1030, ROCm 7.2.4, zero CPU
+# offload, `-r 3`) — see experiments/kv-cache-q8-hip-fix/results/raw.csv
+# and RAPPORT.md for the full campaign. Nothing here is extrapolated from
+# a vendor spec sheet.
+#
+# All entries below use f16/f16 KV cache: the stock `/usr/bin/llama-server`
+# (llama-cpp 0.4.0-1, commit 5266f24da7 — matches the experiment's build
+# exactly) is what serves them, unmodified. The `nthreads_KQ_q` head-dim
+# patch from that experiment only matters for quantized KV (Q8_0/Q4_0),
+# which nothing in the current role catalogue needs at its chosen context —
+# it stays parked in experiments/kv-cache-q8-hip-fix/patches/ for the day a
+# role needs to trade quality for a VRAM/speed win, e.g. Qwen3.8-27B beyond
+# its Q4/f16 sweet spot below.
+#
+# Tags mirror `roles:`'s `model:` values on purpose, so
+# `llamacpp_catalog.resolve_profile(tag, ...)` can be called with the same
+# string the role already names.
+# ── per-tag capability fields (2026-09-26) ─────────────────────────────
+#   vram_gb           — measured at `context_max` (the window every role
+#                       now serves); for a tag with no role, the only figure.
+#   thinking_control  — read from the GGUF's own chat template, never guessed
+#                       (backend/tests/test_capacites_des_gabarits.py checks it):
+#                       switch = template honours `enable_thinking`;
+#                       model  = template has reasoning channels/<think> but
+#                                no switch — the model decides, only a
+#                                reasoning budget bounds it;
+#                       none   = no reasoning channel at all.
+#   reasoning_efforts — levels the template accepts. gpt-oss-20b measured
+#                       live 2026-09-26 (same prompt, temperature 0): low 77
+#                       reasoning chars, medium 525, high 574; "xhigh"
+#                       yields medium's exact output — not a level.
+llamacpp:
+  # RETIRÉ le 2026-10-31 : `lfm2.5-2.6b-125k` — GGUF supprimé du SSD (copie vérifiée sur /mnt/HDD2/Sauvegardes/modeles), modèle sans rôle. Les commentaires ci-dessus sont son historique de mesure.
+
+  # RETIRÉ le 2026-10-31 : `lfm2.5-8b-a1b-128k` — GGUF supprimé du SSD (copie vérifiée sur /mnt/HDD2/Sauvegardes/modeles), modèle sans rôle. Les commentaires ci-dessus sont son historique de mesure.
+
+  # ornith-1.5-9b-192k (sans MTP) : retiré le 2026-10-09 (GGUF supprimé,
+  # décision de l'opérateur). Le rôle `standard` avait basculé sur
+  # `ornith-1.5-9b-mtp-192k` dès le 2026-09-28 ; ce tag n'avait plus de
+  # rôle depuis, et ne survivait que parce que le profil STANDARD du
+  # Benchmark Suite (backend/benchmark_suite/profiles.py) le citait encore
+  # en dur — corrigé dans le même passage vers le tag MTP.
+
+  gpt-oss-20b-128k:
+    # 2026-11-27 : GGUF supprimé définitivement (décision de l'opérateur, remplacé par Bonzai 2.5, Gyro S ou Tiel selon le rôle).
+    available: false
+    reason: fichier supprimé le 2026-11-27
+    vram_gb: 14.25
+    thinking_control: model
+    reasoning_efforts: [low, medium, high]
+    gguf: gpt-oss-20b-MXFP4.gguf
+    # Échantillonnage éditeur (2026-10-28) — source : recommandation OpenAI reprise par https://unsloth.ai/docs/models/gpt-oss-how-to-run-and-fine-tune (temperature 1.0, top_p 1.0, top_k 0). La carte HF d'OpenAI n'en donne aucune.
+    sampling: {temperature: 1.0, top_p: 1.0, top_k: 0}
+    ctk: f16
+    ctv: f16
+    context: 131072
+    context_max: 131072
+    context_native: 131072
+    # Promu au plafond validé le 2026-09-26 : 0% offload à 131072, 66.9
+    # tok/s — resté à 65536 depuis la création du catalogue (1ed4690,
+    # 2026-09-24) sans raison documentée. N'a plus de rôle en production
+    # (remplacé par qwen3.8-27b-iq3s-64k sur orchestrator/code/code_agentic/
+    # reasoning/security, 2026-09-26) mais reste l'incumbent de comparaison
+    # du Benchmark Suite pour ces rôles — ses runs CODE/ORCHESTRATOR/
+    # REASONING de référence ont tourné à 65536, à reprendre pour une
+    # comparaison à contexte égal si ce rôle redevient pertinent.
+    note: "f16/f16, mesuré 131072/15.04 GiB/66.9 tok/s, 0% offload"
+    # 2026-09-28, conditions réelles (experiments/kv-reel) : 4 slots par
+    # défaut, -np 1 ne change rien ici (14,16 Gio au chargement) — gardé
+    # pour que l'empreinte mesurée soit celle servie. Pic sous charge
+    # 14,25 Gio ; 117 tok/s code, 97,7 à 32k, 66,1 à 127k. Quantifier son
+    # KV (tête de 64) effondre la génération en profondeur : f16/q8_0 24,0
+    # et q8_0/q8_0 23,0 tok/s à 127k contre 66,1. f16/f16 reste.
+    extra_args: [-np, "1"]
+
+  # qwen3-vl-4b-64k : retiré le 2026-09-28 (fichiers supprimés, décision de
+  # l'opérateur). 15,31 Gio à 65536, au-dessus de la marge d'admission ;
+  # remplacé en vision par qwen3.5-9b-vl-128k (75 % contre 65,6 %).
+
+  # 2026-09-28 : candidat vision. Qwen3.5-9B est nativement multimodal ;
+  # Q8_0 unsloth + mmproj F16. Mesuré sur le vrai llama-server (/usr/bin),
+  # image de 1,6k tokens traitée, VRAM physique après la réponse, bureau
+  # (0,58 Gio) déduit : 65536 → 11,31 Gio, 131072 → 13,37 Gio, 44 tok/s aux
+  # deux. 131072 laisse 2,6 Gio libres sur la carte et passe sous la
+  # marge d'admission (90 %, 14,39 Gio) que qwen3-vl-4b-64k dépassait
+  # (15,31) : c'est le « beaucoup de marge » qui décide des 128k.
+  # RETIRÉ le 2026-10-31 : `qwen3.5-9b-vl-128k` — GGUF supprimé du SSD (copie vérifiée sur /mnt/HDD2/Sauvegardes/modeles), modèle sans rôle. Les commentaires ci-dessus sont son historique de mesure.
+
+  # internvl3.5-4b-64k : retiré le 2026-09-28 (fichiers supprimés, décision
+  # de l'opérateur). Mesuré le 2026-09-27 : 65,6 % au Full VISION, égalité
+  # avec qwen3-vl-4b-64k, 3,4× plus lent — jamais eu de rôle. Détail :
+  # `git show 1fa7be22:docs/MODELES.md`, section Vision 2026-09-27.
+
+  # qwen3.8-27b-iq3s-64k : retiré le 2026-09-28 (fichier supprimé, décision
+  # de l'opérateur). Ses cinq rôles sont passés à qwen3.8-27b-iq3s-mtp-64k :
+  # même quantification, même note (REASONING 96,9, ORCHESTRATOR 100),
+  # 1,8× plus rapide. Mesures sans MTP : experiments/kv-reel/README.md.
+
+  # 2026-09-28 : candidat STANDARD à 128k minimum. IQ2_S GSQ-RCO (npario),
+  # variante « -mtp » qui embarque la tête de prédiction multi-token :
+  # décodage spéculatif sans modèle brouillon séparé.
+  #
+  # Pourquoi q4_0/q4_0 et pas q4_0/f16 (le meilleur couple à MTP égal) :
+  # - sans MTP, q4_0/f16 à 131072 = 14,15 Gio, 23,8 tok/s sur 9,5k, 15,8 à
+  #   128k de profondeur ; q4_0/q4_0 y tombe à 9,6 — V quantifié coûte cher
+  #   à grande profondeur ;
+  # - mais MTP ajoute ~1,2 Gio (contexte brouillon, tête MTP) : q4_0/f16 +
+  #   MTP charge à 15,6-15,8 Gio, au-delà de l'admission, et une variante a
+  #   débordé de 9,7 Go en GTT ;
+  # - q4_0/q4_0 + MTP à 131072 = 13,28 Gio : 42,2 tok/s sur du code
+  #   (acceptation 77 %), 31,0 sur 9,5k de prompt. 196608 charge à 15,06.
+  # Paire symétrique : sert aussi sur le llama-server système, qui n'a pas
+  # de noyau FA pour une paire mixte (voir llamacpp_server.py).
+  qwen3.8-27b-iq2s-mtp-128k:
+    # 2026-11-13 : GGUF archivé sur /mnt/HDD2/Sauvegardes/modeles-gguf-retires-2026-11-13 (tri du SSD, décision de l'opérateur).
+    available: false
+    # 13,28 était le chargement plus une requête courte ; sous charge
+    # réelle jusqu'à 127k de profondeur, le pic est 13,98 (experiments/kv-reel).
+    vram_gb: 13.98
+    thinking_control: switch
+    reasoning_efforts: [low, medium, xhigh]
+    gguf: Qwen3.8-27B-GSQ-RCO-IQ2_S-mtp.gguf
+    # Échantillonnage éditeur (2026-10-28) — source : métadonnées du GGUF (general.sampling.*).
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 131072
+    context_max: 131072
+    context_native: 262144
+    # -np 1 : sans lui llama-server ouvre 4 slots, chacun avec son
+    # contexte brouillon MTP — mesuré 13,86 / 14,32 / 15,43 Gio pour 1 / 2 /
+    # 4 slots, vitesse identique. Le premier Full STANDARD a tourné à 4
+    # slots et culminé à 15,69 Gio dès la première tâche (67 tokens).
+    extra_args: [--spec-type, draft-mtp, -ctkd, q4_0, -ctvd, q4_0, -np, "1"]
+    note: "q4_0/q4_0 + MTP, mesuré 131072/13.28 GiB/42.2 tok/s (code), 31.0 (prompt 9.5k)"
+
+  # qwen3.8-27b-iq2s-vl-64k : retiré le 2026-09-28 (mmproj supprimé). Le 27B
+  # en vision a fait 71,9 % au Full VISION, sous qwen3.5-9b-vl-128k (75 %),
+  # pour 14,41 Gio.
+
+  # ── 2026-09-28 : candidats de la campagne KV en conditions réelles ────
+  # (experiments/kv-reel/README.md). Serveur lancé par LlamaServerManager
+  # lui-même, binaire FA, VRAM = pic sous charge, bureau déduit, rappel de
+  # trois aiguilles à 10/50/90 % de chaque profondeur. MTP ne change pas
+  # la sortie (décodage spéculatif vérifié par le modèle cible) : seule la
+  # quantification du KV peut toucher la qualité.
+
+  # Le 27B des rôles orchestrator/code/reasoning/security, avec sa tête
+  # MTP. q4_0/q4_0 et non q4_0/f16 : q4_0/f16 + MTP charge à 15,12 Gio.
+  # Pic 14,16 ; 45,0 tok/s code, 35,9 à 2k, 26,0 à 32k, 23,3 à 62k —
+  # au-dessus de l'IQ3_S sans MTP (24,6 / 24,4 / 22,3 / 20,4) partout.
+  # 2026-10-31 : premier MoE avec débordement en RAM (demande de l'opérateur : un modèle performant mais assez rapide).
+  # Tiel-Coder = Ornith-1.5-35B-A3B requantifié (UD, imatrix propre) avec tête MTP, MIT. 35B au total, ~3B actifs,
+  # architecture qwen35moe (Gated DeltaNet + 10 couches d'attention complète sur 40 : KV léger). Les experts des N
+  # premières couches restent en RAM (`--n-cpu-moe N`) ; N et la fenêtre sont fixés par le balayage
+  # experiments/moe-debordement (marge : au moins 6 Gio de RAM disponibles pour le PC pendant la génération).
+  # CANDIDAT : aucun rôle tant que le balayage et le banc Factory n'ont pas parlé.
+  tiel-coder-35b-a3b-mtp:
+    # 2026-12-25 : fichier supprimé (accord de l'opérateur), une fois Qwen4 essayé dans le vrai chat : question à choix, sous-agent, lecture de
+    # fichiers, objectif. Les mesures ci-dessous restent : elles valent pour les autres MoE à experts en RAM.
+    available: false
+    reason: fichier supprimé le 2026-12-25, remplacé par Qwen4
+    vram_gb: 14.16
+    thinking_control: switch
+    gguf: Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf
+    # Échantillonnage de l'auteur (fiche du modèle) : température 1,0, top_p 0,95, top_k 20 ; 0,6 pour le code agentique.
+    sampling: {temperature: 0.6, top_p: 0.95, top_k: 20}
+    ctk: q8_0
+    ctv: q8_0
+    context: 262144
+    context_max: 262144
+    context_native: 262144
+    # `--load-mode none` (2026-12-23, experiments/chargement-modeles) : par défaut (`mmap`), les experts en RAM vivent dans
+    # le cache de fichiers, que n'importe quelle lecture chasse. Mesuré deux fois de suite sans rien changer d'autre : 57 à
+    # 59 tok/s, puis 52, puis **5,1** en écriture et 46 au lieu de 600 en lecture, sans une erreur. Lus dans leur propre
+    # mémoire : 58 à 59 tok/s et 600 en lecture à chaque essai, 11,5 s de chargement au lieu de 2 à 27 s.
+    # 2026-12-24 (experiments/vitesse-2026-12) : `-ub 2048` fait passer les experts en RAM par la carte en plus gros blocs, lecture
+    # 678 → 1 249 tok/s sur 5 700 jetons, écriture égale. `ngram-mod` recopie ce qui est déjà dans la conversation : rééditer un
+    # fichier, 79 → 130 tok/s, exact. Le « 3333 » de novembre (llama.cpp v0.9) n'est pas revenu sous la v1.2 : quatre prompts de
+    # 65k à 260k à la suite dans le même serveur, 5/5 chacun.
+    extra_args: [--spec-type, "draft-mtp,ngram-mod", -ctkd, q8_0, -ctvd, q8_0, --n-cpu-moe, "26", --load-mode, none, -np, "1", -ub, "2048", --spec-draft-n-ubatch, "64"]
+    # Règle d'admission des MoE à experts en RAM (2026-10-31) : `ram_gb` est la RAM que ses experts occupent, et
+    # l'exécuteur refuse de le charger s'il ne reste pas la marge du PC (`RESERVE_RAM_GIO`, 6 Gio par défaut). Relevé le 2026-12-23 : 12,38 Gio de poids
+    # en RAM, 8,80 sur la carte (l'estimation précédente, 9,3, retranchait du fichier une empreinte GPU qui comptait le KV).
+    ram_gb: 12.4
+    # experiments/moe-debordement/resultats.jsonl (binaire de production, repos de la carte 0,91 Gio) :
+    # N=16 manque de mémoire GPU au chargement ; N=20 pic 14,80 Gio net (98,3 % avec le repos), 73,7 / 52,1 / 44,8 tok/s
+    # à 0 / 2k / 32k ; N=22 pic 13,76, 67,7 / 54,4 / 44,0, et à 128k 29,5 tok/s, rappel 3/3, préremplissage 418 tok/s
+    # (TTFT 306 s) ; N=24 pic 12,86, 66,5 / 46,7 / 39,2. RAM disponible jamais sous 16,6 Gio.
+    # Fenêtre (critère de l'opérateur : la plus large avec rappel 3/3 et ≥ 15 tok/s à cette profondeur) : **262144 à N=26**,
+    # pic 14,16 Gio, 31,1 tok/s à 2k, **20,2 tok/s à 259k, rappel 3/3** ; 196608 à N=24 : pic 14,52, 25,0 tok/s à 193k, 3/3.
+    # 262144 à N=24 : point invraisemblable (pic VRAM relevé à 1,22 Gio avec 47 tok/s, rappel 0/3, 9,5 tok/s à 259k), cause
+    # probable : le serveur du banc précédent tenait encore la carte (VRAM de base déjà occupée) ; non retenu, à rejouer. Admission : 14,16 + repos ~0,9 = 15,06 sur 15,18 Gio. RAM disponible jamais
+    # sous 16,8 Gio (le RSS de 15,5 Gio est surtout du mmap, que MemAvailable rend libre).
+    note: "N=26 (experts de 26 couches en RAM), 262144 de contexte, pic 14.16 GiB, 31 tok/s à 2k, 20 à 259k, aiguilles 3/3 jusqu'à 259k ; 2026-11-12 : un second prompt de plus de 190k dans le même serveur a levé une faute de la carte (experiments/moe-optimisation/RAPPORT.md § 11.3)"
+
+  # MoE téléchargés le 2026-10-31, **catalogués sans rôle** (demande de l'opérateur : il les benchmarkera lui-même, et ils
+  # pourraient remplacer gpt-oss-20b, le modèle standard ou LFM 24B en qualité d'exécution). Le rappel des aiguilles n'est
+  # qu'un plus, pas un critère d'exclusion : il ne dit rien de la qualité d'exécution. Mesures de
+  # experiments/moe-debordement/resultats.jsonl (binaire de production, `--sans-raisonnement`, q8_0/q8_0, 131072) ; la fenêtre
+  # maximale n'a PAS été cherchée pour eux comme pour Tiel-Coder. `vram_gb` = pic mesuré à cette fenêtre et à ce N.
+  #
+  # Qwen3.6-35B-A3B UD-Q4_K_XL (40 couches, 256 experts dont 8 actifs, 1 couche d'attention complète sur 4, sans tête MTP),
+  # N=22 : pic 12,58 Gio, 46,5 / 45,7 / 37,0 / 20,8 tok/s à 0 / 2k / 32k / 128k, rappel 3/3 partout. Fenêtre native 262144,
+  # non explorée au-delà de 128k. Échantillonnage de l'éditeur (métadonnées du GGUF). `ram_gb` : estimation (comme Tiel N=22).
+  # **Fenêtre maximale, 2026-10-31** : 262144 à N=26 tient (pic 12,47 Gio) ; 32,1 tok/s à 2k, **10,8 tok/s à 259k**, rappel 3/3 à 2k
+  # et 0/3 à 259k. L'opérateur accepte ces 10 tok/s en fin de fenêtre (le seuil de 15 tok/s est levé pour ce modèle) : réglage
+  # gardé de côté dans l'entrée ci-dessous. N=24 mesuré ensuite : voir experiments/moe-debordement/resultats.jsonl.
+  qwen3.6-35b-a3b-q4xl:
+    available: false
+    vram_gb: 12.47
+    thinking_control: switch
+    gguf: Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20}
+    ctk: q8_0
+    ctv: q8_0
+    context: 262144
+    context_max: 262144
+    context_native: 262144
+    extra_args: [--n-cpu-moe, "26", --load-mode, none, -np, "1"]  # voir tiel-coder-35b-a3b-mtp
+    ram_gb: 9.3
+    note: "N=26, 262144, pic 12.47 GiB, 32 tok/s à 2k, 10.8 à 259k (accepté par l'opérateur), rappel 0/3 en fin de fenêtre ; 2026-11-12 : 5/5 à 259k sur un serveur neuf, sortie « 3333 » quand ce prompt suit d'autres prompts longs (experiments/moe-optimisation/RAPPORT.md § 11.3) ; sans rôle, à benchmarker"
+
+  # Flint 40B-A2.5B UD-Q3_K_XL (49 couches, 256 experts dont 6 actifs, attention à fenêtre de 513 sur la plupart des couches),
+  # N=16 : pic 14,74 Gio (98,3 % avec le repos : tolérance MoE), 48,8 / 47,2 / 37,7 / 20,4 tok/s, rappel 3/3 à 2k et 32k,
+  # **0/3 à 128k**. N=12 manque de mémoire pour le tampon de calcul (pic 15,58). Fenêtre native 262144, non explorée.
+  # Le modèle n'a pas de commutateur de raisonnement dans son gabarit (`<think>` seul) : `thinking_control: model`.
+  flint-40b-a2.5b-q3xl:
+    # 2026-11-13 : GGUF archivé sur /mnt/HDD2/Sauvegardes/modeles-gguf-retires-2026-11-13 (tri du SSD, décision de l'opérateur).
+    available: false
+    vram_gb: 14.74
+    thinking_control: model
+    gguf: flint-UD-Q3_K_XL.gguf
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20}
+    ctk: q8_0
+    ctv: q8_0
+    context: 131072
+    context_max: 131072
+    context_native: 262144
+    extra_args: [--n-cpu-moe, "16", --load-mode, none, -np, "1"]  # voir tiel-coder-35b-a3b-mtp
+    ram_gb: 8.0
+    note: "N=16, pic 14.74 GiB, 48.8 tok/s à vide, 37.7 à 32k, 20.4 à 128k, aiguilles 3/3 à 32k et 0/3 à 128k ; sans rôle, à benchmarker"
+
+  # Mellum2.1-12B-A2.5B Thinking MTP Q8_0 (29 couches, 64 experts dont 8 actifs, fenêtre glissante de 1024 sur trois couches
+  # sur quatre, **contexte d'origine 8192** étendu à 131072 par mise à l'échelle RoPE), tient en VRAM : pic 14,14 Gio,
+  # 118 / 95 / 78 / 64 tok/s, rappel 3/3 à 2k, 2/3 à 32k, 1/3 à 128k. Le gabarit commute le raisonnement (`enable_thinking`).
+  # Le GGUF ne porte pas d'échantillonnage : valeurs prudentes, à confirmer sur la fiche du modèle.
+  mellum2.1-12b-a2.5b-q8:
+    # 2026-11-13 : GGUF archivé sur /mnt/HDD2/Sauvegardes/modeles-gguf-retires-2026-11-13 (tri du SSD, décision de l'opérateur).
+    available: false
+    vram_gb: 14.14
+    thinking_control: switch
+    gguf: Mellum2.1-12B-A2.5B-Thinking-MTP-Q8_0.gguf
+    sampling: {temperature: 0.6, top_p: 0.95, top_k: 20}
+    ctk: q8_0
+    ctv: q8_0
+    context: 131072
+    context_max: 131072
+    context_native: 131072
+    extra_args: [--spec-type, draft-mtp, -ctkd, q8_0, -ctvd, q8_0, -np, "1"]
+    note: "tient en VRAM, pic 14.14 GiB, 118 tok/s à vide, 64 à 128k, aiguilles 3/3 à 2k, 2/3 à 32k, 1/3 à 128k ; sans rôle, à benchmarker"
+
+  qwen3.8-27b-iq3s-mtp-64k:
+    # 2026-11-27 : GGUF supprimé définitivement (décision de l'opérateur, remplacé par Bonzai 2.5, Gyro S ou Tiel selon le rôle).
+    available: false
+    reason: fichier supprimé le 2026-11-27
+    vram_gb: 14.16
+    thinking_control: switch
+    reasoning_efforts: [low, medium, xhigh]
+    gguf: Qwen3.8-27B-GSQ-RCO-IQ3_S-mtp.gguf
+    # Échantillonnage éditeur (2026-10-28) — source : métadonnées du GGUF (general.sampling.*).
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 65536
+    context_max: 65536
+    context_native: 262144
+    extra_args: [--spec-type, draft-mtp, -ctkd, q4_0, -ctvd, q4_0, -np, "1"]
+    note: "q4_0/q4_0 + MTP, pic 14.16 GiB, 45.0 tok/s code, 23.3 à 62k"
+
+  # ByteShape quantifie le même 27B à 3,23 bits par poids (2026-11-07,
+  # experiments/kv-reel, rappel 5/5 aux cinq paliers) : à 64k il coûte 1,4 Gio
+  # de moins que l'IQ3_S GSQ et décode aussi vite. Une fenêtre large ne se paie
+  # qu'en VRAM : à 64k de profondeur, 23,5 tok/s en 128k contre 23,9 en 64k.
+  qwen3.8-27b-bs-iq3s-mtp-128k:
+    # 2026-11-27 : GGUF supprimé définitivement (décision de l'opérateur, remplacé par Bonzai 2.5, Gyro S ou Tiel selon le rôle).
+    available: false
+    reason: fichier supprimé le 2026-11-27
+    vram_gb: 14.46
+    thinking_control: switch
+    reasoning_efforts: [low, medium, xhigh]
+    gguf: ByteShape-Qwen3.8-27B-IQ3_S-3.23bpw.gguf
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 131072
+    context_max: 131072
+    context_native: 262144
+    extra_args: [--spec-type, draft-mtp, -ctkd, q4_0, -ctvd, q4_0, -np, "1"]
+    note: "q4_0/q4_0 + MTP, pic 14.46 GiB, 35.8/28.6/23.5/19.1/18.5 tok/s aux paliers, rappel 5/5"
+
+  # ByteShape IQ4_XS (3,84 bits par poids, 12,18 Gio), **catalogué sans rôle** le 2026-11-12 pour que les 27B essayés début
+  # novembre soient tous chargeables depuis Hermes OS. Mesures kv-reel du 2026-11-06 (binaire v0.9.0, q4_0, MTP) : à 64k
+  # pic 14,65 Gio et 25,1 tok/s à pleine fenêtre ; à 96k il déborde (GTT 14,5 Gio, 10,5 tok/s), d'où le plafond à 65536.
+  # À 14,65 Gio il ne passe l'admission que carte au repos (15,18 Gio de marge, bureau compris) : c'est le plus fin des
+  # 27B qui tienne, pas le plus sûr à charger.
+  qwen3.8-27b-bs-iq4xs-mtp-64k:
+    available: false
+    vram_gb: 14.65
+    thinking_control: switch
+    reasoning_efforts: [low, medium, xhigh]
+    gguf: ByteShape-Qwen3.8-27B-IQ4_XS-3.84bpw.gguf
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 65536
+    context_max: 65536
+    context_native: 262144
+    extra_args: [--spec-type, draft-mtp, -ctkd, q4_0, -ctvd, q4_0, -np, "1"]
+    note: "q4_0/q4_0 + MTP, pic 14.65 GiB, 25.1 tok/s à 64k ; déborde à 96k"
+
+  # Bonsai 2 : dense ternaire, sans MTP, 262144 pour 13,15 Gio. Le contexte y
+  # coûte du débit à mesure qu'il se remplit, pas à l'allocation : 14,2 tok/s à
+  # 64k de profondeur, 5 à 256k. Une seule perte en 30 points (0/5 à 191k en
+  # fenêtre 196k, sortie dégénérée en « 3333 », réussie à la même profondeur en
+  # 262k). `high` rend HTTP 500 et `low` se comporte comme `xhigh`.
+  bonsai2-27b-q2-262k:
+    # 2026-11-13 : GGUF archivé sur /mnt/HDD2/Sauvegardes/modeles-gguf-retires-2026-11-13 (tri du SSD, décision de l'opérateur).
+    available: false
+    vram_gb: 13.15
+    thinking_control: switch
+    reasoning_efforts: [medium, xhigh]
+    gguf: Ternary-Bonsai-2-27B-Q2_0.gguf
+    # Échantillonnage éditeur — source : fiche du modèle, avec raisonnement.
+    # Sans raisonnement : temperature 0.7, top_p 0.80, top_k 20, presence 1.5.
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.05}
+    ctk: q4_0
+    ctv: q4_0
+    context: 262144
+    context_max: 262144
+    context_native: 262144
+    extra_args: [-np, "1", -n, "16384"]
+    note: "q4_0/q4_0 sans MTP, pic 13.15 GiB, 36.2/14.2/8.9/6.4/5.0 tok/s aux paliers, rappel 5/5"
+
+  # Ternary Bonsai 2.5 27B (PrismML, 2026-11-24, Apache 2.0) : Qwen3.8-27B en poids ternaires (1,76 bit/poids), Q2_0
+  # lisible par llama.cpp standard dès b11556 ; variante -mtp avec tête de brouillon. Remplace Saluki et les 27B IQ3_S
+  # (décision de l'opérateur, 2026-11-27). Banc complet : experiments/bonsai-2.5/RAPPORT.md.
+  # Fenêtre 196 608 : rappel 5/5 aux cinq paliers, 44,1 / 31,3 / 24,0 / 17,4 / 14,9 tok/s, pic 14,51 Gio sous charge.
+  # Au-delà : 229k et 262k avec MTP chargent (14,3-14,9 Gio) et tombent au premier calcul ; 262k sans MTP tient
+  # (13,21 Gio) mais rend « 3333… » à 260k et 5 tok/s. La tête MTP double le débit en profondeur (8,8 → 24,0 à ~100k) ;
+  # aucun autre levier ne gagne 5 % (brouillons 2/4, p-min, KV q8_0 ou k8v4, -ub, b12632). `--spec-draft-n-ubatch 64`
+  # rend 0,25 Gio sans rien coûter. `ngram-mod` (2026-12-24, experiments/vitesse-2026-12) recopie ce qui est déjà dans la
+  # conversation : rééditer un fichier, 91 → 201 tok/s, exact ; prose égale, aucune mémoire en plus. Le PTQ1_0 du fork PrismML est écarté : sous HIP, ni décodage rapide ni MMQ.
+  bonsai2.5-27b-mtp-196k:
+    vitesse: {lecture: 434, code: 109, texte: 57, le: "2026-12-24"}
+    # 14,5 jusqu'au 2026-12-24 (pic de novembre) ; sous llama.cpp v1.2, 11,65 à 195k jetons, 11,85 au plus : les
+    # deux tampons de calcul passent de 720 à 334 Mio et le Gio pris au premier calcul a disparu (journal du moteur).
+    vram_gb: 11.85
+    thinking_control: switch
+    reasoning_efforts: [medium, xhigh]
+    reflexion: {direct: {effort: xhigh, budget: 32000}, agent: {effort: xhigh, budget: 8000}}
+    sampling_sans_reflexion: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, presence_penalty: 1.5}
+    gguf: bonsai-2.5/Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf
+    # Échantillonnage éditeur (carte du modèle) : avec raisonnement 1.0/0.95/20, min_p 0 (llama.cpp met 0.05 sinon).
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 196608
+    context_max: 196608
+    context_native: 262144
+    extra_args: [--spec-type, "draft-mtp,ngram-mod", -ctkd, q4_0, -ctvd, q4_0, --spec-draft-n-ubatch, "64", -np, "1"]
+    note: "MTP + ngram-mod, q4_0/q4_0 (2026-12-24) : 79 à 109 tok/s code, 56 prose, 35.6 à 97k, 23.5 à 195k, rappel 5/5, lecture 434, pic 11.85 GiB ; novembre : pic 14.51 sous charge"
+
+  # Même modèle avec son projecteur (Q8_0, 0,6 Go), pour le rôle `vision` que tenait Saluki : 131k, rappel 5/5 à 129k,
+  # 19,8 tok/s à cette profondeur, pic 13,06 Gio (2026-11-27). Non mesuré sur des images à cette date.
+  bonsai2.5-27b-vision-131k:
+    vitesse: {code: 73, le: "2026-12-26"}
+    vram_gb: 13.1
+    thinking_control: switch
+    reasoning_efforts: [medium, xhigh]
+    reflexion: {direct: {effort: xhigh, budget: 8000}, agent: {effort: xhigh, budget: 8000}}
+    sampling_sans_reflexion: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, presence_penalty: 1.5}
+    gguf: bonsai-2.5/Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf
+    mmproj: bonsai-2.5/Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 131072
+    context_max: 131072
+    context_native: 262144
+    extra_args: [--spec-type, "draft-mtp,ngram-mod", -ctkd, q4_0, -ctvd, q4_0, --spec-draft-n-ubatch, "64", -np, "1"]
+    note: "MTP + vision (mmproj Q8_0) : 44.1 tok/s à 2k, 19.8 à 129k, rappel 5/5, pic 13.06 GiB"
+
+  # Le rédacteur de Jarvis en Bonzai 2.5 (banc du 2026-11-27, experiments/bonsai-2.5/banc_jarvis.py) : mêmes réglages que
+  # `saluki-27b-jarvis` (2 slots sur un pool de 65536, sans tête MTP, slots gardés au repos), pour une comparaison à réglage égal.
+  bonsai2.5-27b-jarvis:
+    reserve_a: []  # la parole de Jarvis
+    vitesse: {code: 78, texte: 56, le: "2026-12-24"}
+    vram_gb: 9.9
+    thinking_control: switch
+    reasoning_efforts: [medium, xhigh]
+    sampling_sans_reflexion: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, presence_penalty: 1.5}
+    gguf: bonsai-2.5/Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 65536
+    context_max: 65536
+    context_native: 262144
+    slots: 2
+    pool: 65536
+    # Tête MTP servie depuis le 2026-12-24 : 39 → 56 tok/s en prose, 78 en code, +0,4 Gio ; mesures sur le trio dans
+    # `config/jarvis.yaml`. Le « à réglage égal » ci-dessus ne valait que pour départager Saluki et Bonsai.
+    extra_args: [--no-cache-idle-slots, --spec-type, draft-mtp, -ctkd, q4_0, -ctvd, q4_0, --spec-draft-n-ubatch, "64"]
+
+  # Le même, partagé entre la carte et la mémoire du PC (2026-12-31), pour une carte de 8 Go que Strata ne sert pas :
+  # llama.cpp charge ce qui tient sur la carte et laisse le reste au processeur. Lent, mais il répond. Sans tête MTP, que
+  # le placement automatique ne compte pas. `vram_gb` est ce qu'il peut prendre au plus, pas ce qu'il lui faut.
+  bonsai2.5-27b-partage-64k:
+    vram_gb: 7.2
+    ram_gb: 6.0
+    placement: auto
+    thinking_control: switch
+    reasoning_efforts: [medium, xhigh]
+    sampling_sans_reflexion: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, presence_penalty: 1.5}
+    gguf: bonsai-2.5/Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 65536
+    context_max: 65536
+    context_native: 262144
+    note: "Partagé entre la carte et la RAM. Mesuré le 2026-12-31 sur une RX 6800 bridée à 8 Go : 7,3 Gio de carte, 5,4 Go de RAM, 10 jetons/s, outils 3/3 à 131072"
+
+  # qwen3.8-27b-iq3xxs-mtp-120k : retiré le 2026-09-28 (fichier supprimé).
+  # 84,4 au Full STANDARD contre 93,8 pour l'IQ2_S-mtp, à 128k.
+
+  # Ornith embarque une couche MTP (qwen35.nextn_predict_layers = 1) : pas
+  # de fichier à télécharger. f16/f16 + MTP à 196608 charge à 15,59 Gio ;
+  # q8_0/q8_0 + MTP (brouillon q8_0) tient à 14,21 : 76,2 tok/s code, 68,3
+  # à 2k, 50,9 à 32k, 35,5 à 98k, 24,7 à 193k — contre 44,8 / 44,5 / 40,7
+  # / 34,4 / 28,1 pour le f16/f16 actuel (qui culmine à 14,46 avec -np 1).
+  ornith-1.5-9b-mtp-192k:
+    # 2026-11-27 : GGUF supprimé définitivement (décision de l'opérateur, remplacé par Bonzai 2.5, Gyro S ou Tiel selon le rôle).
+    available: false
+    reason: fichier supprimé le 2026-11-27
+    vram_gb: 14.21
+    thinking_control: switch
+    gguf: Ornith-1.5-9B-Q8_0.gguf
+    # Échantillonnage éditeur (2026-10-28) — source : https://huggingface.co/ornith-ai/Ornith-1.5-9B, tâches générales.
+    # Autre jeu de la carte, code précis : temperature 0.6, top_p 0.95, top_k 20, presence 0.0.
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0, presence_penalty: 1.5}
+    ctk: q8_0
+    ctv: q8_0
+    context: 196608
+    context_max: 196608
+    context_native: 262144
+    extra_args: [--spec-type, draft-mtp, -ctkd, q8_0, -ctvd, q8_0, -np, "1"]
+    note: "q8_0/q8_0 + MTP, pic 14.21 GiB, 76.2 tok/s code, 24.7 à 193k"
+
+  # qwen3.8-27b-q2kxl-128k : retiré le 2026-09-28 (fichier supprimé,
+  # décision de l'opérateur). Mesuré le 2026-09-26 (run bench_f024d0c48fbd) :
+  # 68,8 au Full, fiabilité 75, 0 % expert, 15,9 tok/s à 131072 — perdait
+  # contre Ornith sur les trois axes et n'a jamais eu de rôle. L'IQ3_S
+  # ci-dessus reste le seul Qwen3.8-27B. Détail : CHANGELOG du 2026-09-26.
+
+  # ── G-46 (2/2), 2026-09-27 : reranker et OCR sur la rotation GPU à la
+  # demande (port 8090, même LlamaServerManager que tout autre rôle) ────
+  #
+  # Qwen3-Reranker-4B.Q6_K.gguf (conversion tierce, jamais mesurée avant
+  # ce jour — voir CHANGELOG) a été chargé et interrogé isolément sur
+  # cette carte : `/v1/rerank` répond 200 mais `relevance_score` vaut
+  # **0,0 pour tous les documents**, y compris celui manifestement
+  # pertinent — mesuré deux fois, avec des documents différents, jamais
+  # un score non nul. Ni un plafond de compétence ni un mauvais prompt :
+  # une conversion GGUF qui ne restitue pas un pooling exploitable en mode
+  # `--reranking`. Non adopté. Qwen3-Reranker-0.6B-Q8_0.gguf, testé dans
+  # les mêmes conditions immédiatement après, note 1,0 le passage
+  # pertinent et ~0,0 les trois autres — fonctionne réellement, c'est le
+  # tag catalogué ci-dessous. L'hypothèse du 2026-09-27 (« le swap est de
+  # toute façon payé, autant garder le 4B pour la qualité ») ne tenait pas
+  # sur une prémisse fausse : encore fallait-il que le 4B fonctionne.
+  qwen3-reranker-0.6b:
+    vram_gb: 2.45
+    thinking_control: switch
+    gguf: Qwen3-Reranker-0.6B-Q8_0.gguf
+    ctk: f16
+    ctv: f16
+    context: 4096
+    context_max: 4096
+    context_native: 40960
+    extra_args: ["--reranking", "-np", "1", "-b", "2048", "-ub", "2048"]
+    note: "mesuré 2026-09-27, isolé : vram_used 3,505 GiB à chaud contre 1,053 GiB à vide = 2,45 Gio ; chargement 1 s ; /v1/rerank sur 4 passages courts, 0,12 s."
+
+  lightonocr-2-1b:
+    reserve_a: [ocr]  # lecture de documents
+    vram_gb: 2.23
+    thinking_control: none
+    gguf: LightOnOCR-2-1B-Q8_0.gguf
+    # Échantillonnage éditeur (2026-10-28) — source : métadonnées du GGUF (general.sampling.temp / top_p / top_k).
+    sampling: {temperature: 0.2, top_p: 0.9, top_k: 0}
+    mmproj: mmproj-LightOnOCR-2-1B-Q8_0.gguf
+    ctk: f16
+    ctv: f16
+    context: 8192
+    context_max: 8192
+    context_native: 16384
+    extra_args: ["-np", "1"]
+    note: "mesuré 2026-09-27 : vram_used 3,301 GiB à chaud contre 1,073 GiB à vide = 2,23 Gio ; chargement 2 s ; une page de CLAUDE.md rendue en image, texte réel et fidèle rendu en 6,92 s (préremplissage de l'encodeur vision, comme mesuré dans experiments/specialises-cpu-vs-gpu/RAPPORT.md)."
+
+  # 2026-10-31 : MiniCPM-OCR 1.0 (OpenBMB, Apache-2.0, ~0,8 Md, base Qwen3.5, GGUF officiel Q8_0 + projecteur 4× F16,
+  # sha256 vérifiés contre Hugging Face), téléchargé pour un test comparatif avec lightonocr-2-1b. **Aucun rôle**, non
+  # mesuré : `vram_gb` est une estimation (poids 0,81 + projecteur 0,90 + KV et tampons à 8192), à remplacer par la mesure.
+  # Invites de l'éditeur : « Text Recognition: », « Table Recognition: », « Formula Recognition: » ; raisonnement désactivé
+  # dans le gabarit. Le llama-server de production (build 11960) est postérieur à la version de référence b11901.
+  minicpm-ocr-1.0-q8:
+    # 2026-11-13 : GGUF archivé sur /mnt/HDD2/Sauvegardes/modeles-gguf-retires-2026-11-13 (tri du SSD, décision de l'opérateur).
+    available: false
+    vram_gb: 2.2
+    thinking_control: model
+    gguf: MiniCPM-OCR-1_0-Q8_0.gguf
+    sampling: {temperature: 0.0}
+    mmproj: mmproj-MiniCPM-OCR-1_0-f16-4x.gguf
+    ctk: f16
+    ctv: f16
+    context: 8192
+    context_max: 8192
+    context_native: 262144
+    extra_args: ["-np", "1"]
+    note: "candidat OCR, non mesuré ; vram_gb estimée ; sans rôle, test comparatif avec lightonocr-2-1b à faire"
+
+  # ── 2026-10-28 : deux modèles téléchargés (sha256 vérifiés contre Hugging Face), ajoutés au catalogue SANS
+  # mesure. `vram_gb` est une estimation (poids + tampons), pas une occupation observée : elle sera remplacée
+  # par la mesure de la sonde agentique et de experiments/kv-reel/mesure.py. Aucun rôle ne les utilise.
+  # RETIRÉ le 2026-10-31 : `lfm3-1.7b` — GGUF supprimé du SSD (copie vérifiée sur /mnt/HDD2/Sauvegardes/modeles), modèle sans rôle. Les commentaires ci-dessus sont son historique de mesure.
+
+  # 2026-11-04, sous-agents de Jarvis mobile : un processus, quatre slots, pool KV unifié (`slots` ×  `context`).
+  # `experiments/jarvis-omni/banc_lfm3_slots.py`, binaire v0.8.0. 4 × 65536 : pic net 3,59 Gio, rappel 3/3 sur les douze
+  # essais à 62 000 jetons simultanés, aucune fuite entre slots, 91 à 117 tok/s par slot à faible contexte. La cible était
+  # 4 × 131072 (5,2 Gio) : la fenêtre existe, mais le rappel y est erratique même sur un slot (3/3 à 96k, 1/3 à 80k, 0/3 à
+  # 110k et 125k : le modèle résume au lieu de citer). Quatre gros prompts simultanés se traitent à la file : 160 s.
+  # 2026-11-05 : un slot, pour tenir à côté d'Omni et du rédacteur (2,39 Gio). Plus de bascule de modèle : la conversation
+  # garde Saluki pendant une tâche. Le coût : les étapes parallèles d'une recette passent à la file.
+  # 2026-11-06 : lots de 32 (`-ub`). La carte se rend à la parole entre deux lots : première phrase sous charge 3,7 → 1,7 s, et
+  # l'agent décode même plus vite (79 → 106 tok/s) ; il lit moins vite (5 000 → 2 000 tok/s), sans effet sur une tâche.
+  # 2026-12-26 : le modèle de base, posé d'office pour que Dialogue réponde sur toute machine en attendant le modèle
+  # principal. Le même fichier que `lfm3-1.7b-agents`, sur le processeur seul. 16k : sous les 64k qu'exige Hermes Agent, donc
+  # un tour part toujours par le chemin direct, sans outils.
+  lfm3-1.7b-base:
+    reserve_a: []  # chat parallèle, sur le processeur
+    vram_gb: 0.0
+    thinking_control: switch
+    gguf: LFM3-1.7B-Q8_0.gguf
+    device: none
+    sampling: {temperature: 0.1, top_k: 50, repeat_penalty: 1.1}
+    ctk: q8_0
+    ctv: q8_0
+    context: 16384
+    context_max: 16384
+    context_native: 262144
+    slots: 1
+
+  lfm3-1.7b-agents:
+    vitesse: {lecture: 2287, code: 151, texte: 149, le: "2026-12-24"}
+    vram_gb: 2.5
+    thinking_control: switch
+    gguf: LFM3-1.7B-Q8_0.gguf
+    sampling: {temperature: 0.1, top_k: 50, repeat_penalty: 1.1}
+    ctk: q4_0
+    ctv: q4_0
+    context: 65536
+    context_max: 65536
+    context_native: 262144
+    slots: 1
+    extra_args: ["-ub", "32"]
+
+  # 2026-11-04, sous-agents à côté d'Omni, candidat de la combinaison « soignée ». 3 × 65536 : pic net 6,04 Gio, rappel 3/3
+  # à 2 000, 20 000 et 62 000 jetons simultanés (banc_lfm3_slots.py, binaire v0.8.0). Trois slots seulement : une mission
+  # n'en demande pas plus, et le budget à côté d'Omni est de ~8,1 Gio nets.
+  spark-x2.6-4b-agents:
+    # 2026-11-13 : GGUF archivé sur /mnt/HDD2/Sauvegardes/modeles-gguf-retires-2026-11-13 (tri du SSD, décision de l'opérateur).
+    available: false
+    vram_gb: 6.1
+    thinking_control: switch
+    gguf: Spark-X2.6-4B-Q4_K_M.gguf
+    sampling: {temperature: 0.2, top_p: 0.95}
+    ctk: q4_0
+    ctv: q4_0
+    context: 65536
+    context_max: 65536
+    context_native: 1048576
+    slots: 3
+    reasoning_efforts: [low, high]
+    # Le gabarit du GGUF lève une exception sur `medium`, le niveau que l'agent envoie à tous ses modèles : HTTP 400, cinq
+    # étapes en « aucun constat rendu » en 2 minutes. Seule différence : un niveau inconnu vaut `low`.
+    gabarit: spark-x2.6-4b.jinja
+
+  # 2026-11-04, la voix de Jarvis mobile : second processus, port 8091 (`get_llamacpp_voix_manager`). Trois slots :
+  # conversation, transcription, lecture fidèle. `experiments/jarvis-omni/banc_omni.py`, binaire v0.8.0 : 2 slots nets
+  # 3,68 Gio à 16k, 4,16 à 32k, 4,92 à 64k ; 3 slots × 65536 : 5,73 Gio nets, premier son 0,10-0,14 s, 2,8-4,9× temps
+  # réel, coupure 12 ms, ASR français exact, outil correct depuis la voix, le tout pendant quatre sous-agents en charge
+  # (VRAM totale ~10,4 Gio). La latence reste plate jusqu'à 100 % de remplissage : 65536 l'emporte sur 16k et 32k.
+  # 2026-11-05 : Omni voit, et il reprend si le rédacteur est pris. 2 × 8192 en q4_0 : 3,36 Gio nets, même fidélité à la
+  # transcription (0,93) qu'en f16 à 16384. Le mesuré à 3 × 65536 ci-dessus reste son historique.
+  # 2026-11-06 : l'œil et le repli. Q4, texte sur le processeur, seule la tour de vision sur la carte (`banc_vision.py`) : 3,4 s
+  # l'image et 8/8, contre 1,3 s tout sur carte, 8,5 s en Q4 sur CPU, 14,8 s en Q8 sur CPU et 37 s pour LFM2.5-VL sur CPU. Sortir
+  # ses poids de la carte fait passer Saluki de 17 à 28 tok/s. 1,5 Gio de pic, sous image seulement.
+  lfm3-omni-2b:
+    reserve_a: []  # l'œil de Jarvis
+    vram_gb: 1.6
+    thinking_control: switch
+    gguf: LFM3-Omni-2B-Q4_0.gguf
+    mmproj: mmproj-LFM3-Omni-2B-Q4_0.gguf
+    gpu_layers: 0
+    sampling: {temperature: 0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 8192
+    context_max: 8192
+    context_native: 128000
+    slots: 2
+    extra_args: ["-t", "8", "--reasoning", "off"]
+
+  # 2026-11-05, le rédacteur et l'aiguilleur de Jarvis, sur son propre port, à côté d'Omni et d'un run d'agent : mesures dans
+  # docs/MODELES.md. Saluki 27B sans projecteur ni tête MTP, 2 slots sur un pool de 16384 : 8,18 Gio. Le trio pique à
+  # 14,26 Gio nets, 14,99 avec le repos, sur 15,18 de marge, sans lâcher : 16-18 tok/s sous charge d'agent, aiguillage 58/59 en
+  # 0,52 s. Avec MTP, 9,70 Gio : le trio dépasse. Deux slots LFM3 de plus : un serveur tombé en charge, deux fois.
+  # 2026-11-06 : pool de 65536, 9,9 Gio. Le trio pique à 13,7 Gio, repos compris, sur 15,18 de marge.
+  saluki-27b-jarvis:
+    # 2026-11-27 : GGUF et projecteur supprimés définitivement (décision de l'opérateur) ; Bonzai 2.5 le remplace.
+    available: false
+    reason: fichier supprimé le 2026-11-27
+    vram_gb: 9.9
+    thinking_control: switch
+    reasoning_efforts: [low, medium, xhigh]
+    gguf: Underdog-Saluki-27B-1.0-IQ2-mix-MTP.gguf
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    ctk: q4_0
+    ctv: q4_0
+    context: 65536
+    context_max: 65536
+    context_native: 262144
+    # L'aiguilleur garde son slot, sinon chaque tour relit toute la conversation (14 s, essai du 2026-11-05).
+    slots: 2
+    pool: 65536
+    # Par défaut, le KV unifié vide les slots au repos dès qu'un autre travaille : cache perdu à chaque tour, sans message.
+    extra_args: [--no-cache-idle-slots]
+
+  wevisone-vl-4b:
+    reserve_a: [perception, vision]  # ne lit que des images
+    vitesse: {lecture: 2011, code: 79, le: "2026-12-24"}
+    vram_gb: 10.2
+    thinking_control: none
+    gguf: WeVisOne-VL-4B.Q8_0.gguf
+    # Échantillonnage éditeur : métadonnées du GGUF (general.sampling.*), Tencent.
+    sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
+    mmproj: WeVisOne-VL-4B.mmproj-Q8_0.gguf
+    ctk: q8_0
+    ctv: q8_0
+    context: 65536
+    context_max: 65536
+    context_native: 262144
+    extra_args: ["-np", "1"]
+    # Mesuré le 2026-10-28 par experiments/kv-reel/mesure.py (llama.cpp v0.8.0, projecteur de vision chargé,
+    # étiquette sweep-wevisone-2026-10-28). Le KV de ce 4B est lourd (36 couches, 8 têtes KV) : f16 à 65536 ne tient
+    # pas avec le projecteur, d'où q8_0/q8_0. 65536 : 10,19 Gio nets, aucun débordement GTT (6 Mio), 78 tok/s à vide,
+    # 34 à 32k, 21 à 62k ; TTFT 34 s à 32k, 110 s à 62k. q4_0 à 131072 : 10,78 Gio, 8 tok/s et TTFT 412 s à 128k ;
+    # à 196608 : 13,63 Gio, 5,6 tok/s et TTFT 910 s. Au-delà de 65536 le débit rend le contexte inutilisable pour un
+    # modèle de perception (images courtes). 65536 est aussi le plancher où l'agent crée une session avec ses outils.
+    # Rappel : 3/3 à 32k et à 62k en q8_0 (notation d'avant la correction du trait d'union, voir lfm3-1.7b).
+    note: "Mesuré 2026-10-28. Perception (détection, comptage, OCR, segmentation) : ne remplace pas le modèle de vision générale. Architecture `qwen3vl`. Apache-2.0."
+
+  # ── 2026-10-28 : candidat grand contexte pour le chat standard et les audits de dépôt (demande de l'opérateur).
+  # But : le contexte le plus élevé possible AVEC un rappel correct, en Q4 pour garder la VRAM au KV. Architecture
+  # `spark2_5` (iFLYTEK) : 36 couches dont 9 en attention complète (les 27 autres ont une fenêtre de 512), 4 têtes KV
+  # de 256 : le KV ne grossit qu'avec ces 9 couches. Contexte natif annoncé 1 048 576. Réglage provisoire, à fixer par
+  # le balayage (étiquette sweep-spark-2026-10-28).
+  spark-x2.6-4b:
+    # 2026-11-13 : GGUF archivé sur /mnt/HDD2/Sauvegardes/modeles-gguf-retires-2026-11-13 (tri du SSD, décision de l'opérateur).
+    available: false
+    vram_gb: 10.7
+    thinking_control: switch
+    gguf: Spark-X2.6-4B-Q4_K_M.gguf
+    # Échantillonnage éditeur : métadonnées du GGUF (general.sampling.temp / top_p), iFLYTEK. top_k : -1 (désactivé).
+    sampling: {temperature: 1.0, top_p: 0.95}
+    # KV q4_0 à 524288 : rappel 3/3 jusqu'à 521 288 jetons (q8_0 aussi, mais 15,13 Gio : hors de la marge d'admission).
+    ctk: q4_0
+    ctv: q4_0
+    context: 524288
+    context_max: 524288
+    context_native: 1048576
+    extra_args: ["-np", "1"]
+    note: "MESURÉ 2026-10-28 (sweep-spark-2026-10-28, v0.8.0, rappel de 3 codes à 10/50/90 %). Q4_K_M officiel XHToken/Spark-X2.6-4B-GGUF, Apache-2.0. 9 couches sur 36 en attention complète : le KV pèse peu. Pic VRAM nette / génération à vide : q8_0 262144 9,12 Gio 87 tok/s ; f16 262144 12,42 Gio 104 tok/s ; q8_0 524288 15,13 Gio 86 ; q4_0 524288 10,70 Gio 84. Rappel 3/3 partout où il a été joué (2k, 32k, 128k, 259k, 521k). Débit en profondeur (q4_0 524288) : 22 tok/s à 128k, 6,7 à 521k ; premier jeton 156 s à 128k, 1 853 s (31 min) à 521k. q4_0 786432 charge (14,4 Gio) mais n'a pas été joué ; 917504 et 1 048 576 ne chargent pas (« failed to allocate compute pp buffers », aussi avec -ub 512) : le natif annoncé de 1 M n'est pas atteignable ici. Aucun débordement GTT. Rappel au-delà de 521k : NON MESURÉ."
+
+  # ── 2026-10-14 : six candidats, mesurés par experiments/kv-reel/mesure.py
+  # (binaire FA de production, serveur lancé par LlamaServerManager, VRAM =
+  # pic sous charge bureau déduit, trois aiguilles à 10/50/90 % de chaque
+  # profondeur ; étiquettes sweep-2026-10-14, sweep2-2026-10-14[-rejeu]).
+  # Plafond d'admission : 15,18 Gio de carte, ~0,3-0,4 au repos.
+
+  # bf16 : 256k ne tient dans aucune paire (f16 : KV non alloué ; q8_0 +
+  # MTP : 15,5 Gio et plantage), 192k q8_0 + MTP 14,87. Le MTP vaut son
+  # 1,1 Gio : 70,8 contre 46,8 tok/s en code, 41,8 contre 32,8 à 128k. Les
+  # ~47 tok/s sans MTP d'un 4B (le 9B Q8_0 en fait autant) disent que le
+  # bf16 est lent sur RDNA2 : la Q8_0 (4,6 Go) serait plus légère et sans
+  # doute plus rapide — non téléchargée.
+  # RETIRÉ le 2026-10-31 : `frognano-4b-bf16-mtp-128k` — GGUF supprimé du SSD (copie vérifiée sur /mnt/HDD2/Sauvegardes/modeles), modèle sans rôle. Les commentaires ci-dessus sont son historique de mesure.
+
+  # 256k en q8_0 tient aussi (13,75 Gio, 3/3 à 259k) mais le KV q8_0 coûte
+  # en vitesse dès que la fenêtre se remplit : 34,1 contre 41,0 à 32k,
+  # 20,9 contre 32,1 à 128k.
+  # RETIRÉ le 2026-10-31 : `neohorse-1-9b-128k` — GGUF supprimé du SSD (copie vérifiée sur /mnt/HDD2/Sauvegardes/modeles), modèle sans rôle. Les commentaires ci-dessus sont son historique de mesure.
+
+  # Spécialiste de transcription : l'épreuve des aiguilles ne s'applique pas
+  # (il recopie le texte reçu jusqu'au budget de sortie). 32k pour 0,2 Gio
+  # de plus que 16k.
+  # RETIRÉ le 2026-10-31 : `lightonocr-3-0.8b` — GGUF supprimé du SSD (copie vérifiée sur /mnt/HDD2/Sauvegardes/modeles), modèle sans rôle. Les commentaires ci-dessus sont son historique de mesure.
+
+  # 192k tient (14,39 Gio, 3/3 à 193k, même vitesse) mais ne serait admis
+  # qu'avec moins de ~0,8 Gio au repos ; 128k laisse 2 Gio de marge.
+  # 2026-10-22 : vision ajoutée (mmproj-Qwen3.8-27B-F16, unsloth, 0,93 Go ; le
+  # Saluki est un Qwen3.8-27B affiné, l'encodeur est celui de la base). Mesuré
+  # par experiments/kv-reel/mesure.py puis trois captures d'interface : 13,41 Gio
+  # chargé à 128k, pic 13,80 Gio net sous image (contre 12,57 sans projecteur),
+  # 3/3 descriptions justes (textes cités mot pour mot, chiffres de la barre
+  # système exacts), ~14 s par capture. Le 27B IQ2_S + mmproj avait fait 71,9 %
+  # au Full VISION contre 75,0 pour qwen3.5-9b-vl : le rôle `vision` (Hermes
+  # Eyes) reste sur ce dernier tant que Saluki n'a pas passé ce banc.
+  saluki-27b-iq2-mtp-128k:
+    # 2026-11-27 : GGUF et projecteur supprimés définitivement (décision de l'opérateur) ; Bonzai 2.5 le remplace.
+    available: false
+    reason: fichier supprimé le 2026-11-27
+    vram_gb: 13.8
+    thinking_control: switch
+    reasoning_efforts: [low, medium, xhigh]
+    gguf: Underdog-Saluki-27B-1.0-IQ2-mix-MTP.gguf
+    # Échantillonnage éditeur (2026-10-28) — source : métadonnées du GGUF (general.sampling.*, hérité de Qwen3.8-27B).
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}
+    mmproj: mmproj-Qwen3.8-27B-F16.gguf
+    ctk: q4_0
+    ctv: q4_0
+    context: 131072
+    context_max: 131072
+    context_native: 262144
+    extra_args: [--spec-type, draft-mtp, -ctkd, q4_0, -ctvd, q4_0, -np, "1"]
+    note: "q4_0/q4_0 + MTP + vision (mmproj F16), pic 13.80 GiB sous image (12.57 sans projecteur), 40.5 tok/s code, 24.8 à 32k, 16.6 à 128k, aiguilles 3/3"
+
+  # 64k f16 14,28 et 128k f16 15,57 : au-delà du plafond. 128k q4_0 tient
+  # (14,03) mais **invente** les trois codes à 128k — il les remplace par un
+  # format de clé d'API lu ailleurs dans le document —, raisonnement coupé
+  # (`--sans-raisonnement`) ; sans, sa réflexion prenait tout le budget.
+  lfm2.5-24b-a2b-64k:
+    # 2026-11-13 : GGUF archivé sur /mnt/HDD2/Sauvegardes/modeles-gguf-retires-2026-11-13 (tri du SSD, décision de l'opérateur).
+    available: false
+    vram_gb: 14.14
+    thinking_control: model
+    gguf: LFM2.5-24B-A2B-QAD-Q4_0.gguf
+    # Échantillonnage éditeur (2026-10-28) — source : métadonnées du GGUF (general.sampling.temp / top_k / penalty_repeat).
+    sampling: {temperature: 0.1, top_k: 50, repeat_penalty: 1.05}
+    ctk: q8_0
+    ctv: q8_0
+    context: 65536
+    context_max: 65536
+    context_native: 131072
+    extra_args: [-np, "1"]
+    note: "q8_0/q8_0, pic 14.14 GiB, 139 tok/s code, 99.8 à 32k, 76.3 à 62k, aiguilles 3/3"
+
+  # 2026-10-31 (demande de l'opérateur : remplace lfm2.5-8b-a1b pour `swift` et `double_check`, avec 128k).
+  # q8_0/q8_0 tient 131072 : pic 14,71 Gio net (14,61 chargé), aucun débordement GTT (6 Mio), binaire de production.
+  # Débit 144 tok/s à vide, 104 à 32k, 53 à 128k ; TTFT 0,7 s à 2k, 15 s à 32k, 116 s à 128k. Rappel des trois
+  # aiguilles 3/3 à 2k et à 32k, **2/3 à 128k** : une aiguille manquée, réponse brute dans
+  # experiments/kv-reel/resultats.jsonl (étiquette 24b-128k-q8). Le 128k est donc une fenêtre qui tient, pas une
+  # fenêtre fiable en rappel ; les rôles turbo (routage, double vérification) travaillent sur quelques milliers de
+  # jetons. Marge d'admission : 14,71 + ~0,30 de repos = 15,01 sur 15,18 Gio.
+  # **Pas retenu comme rôle** : l'admission est à 95 % (15,18 Gio) et le repos de la carte, ici, de 0,9 à 1,1 Gio ;
+  # 14,71 exigerait un repos sous 0,47. `swift` et `double_check` servent la variante 64k (14,14 Gio). Tag gardé,
+  # mesuré : il servira si le repos de la carte baisse.
+  lfm2.5-24b-a2b-128k:
+    # 2026-11-13 : GGUF archivé sur /mnt/HDD2/Sauvegardes/modeles-gguf-retires-2026-11-13 (tri du SSD, décision de l'opérateur).
+    available: false
+    vram_gb: 14.71
+    thinking_control: model
+    gguf: LFM2.5-24B-A2B-QAD-Q4_0.gguf
+    sampling: {temperature: 0.1, top_k: 50, repeat_penalty: 1.05}
+    ctk: q8_0
+    ctv: q8_0
+    context: 131072
+    context_max: 131072
+    context_native: 131072
+    extra_args: [-np, "1"]
+    note: "q8_0/q8_0, pic 14.71 GiB, 144 tok/s à vide, 104 à 32k, 53 à 128k, aiguilles 3/3 à 32k et 2/3 à 128k"
+
+  # Dense, fenêtre glissante de 2048 sur trois couches sur quatre : 128k
+  # coûte 0,87 Gio de plus que 64k, et la vitesse tient sur toute la
+  # longueur. q8_0 économise 0,77 Gio pour 14,0 tok/s à 128k au lieu de
+  # 20,5. Aucune Q4 ne tient : IQ4_XS, la plus petite, pèse 14,38 Gio de
+  # poids seuls.
+  # RETIRÉ le 2026-10-31 : `muse-glimmer-30b-iq3m-128k` — GGUF supprimé du SSD (copie vérifiée sur /mnt/HDD2/Sauvegardes/modeles), modèle sans rôle. Les commentaires ci-dessus sont son historique de mesure.
+
+  # Qwen3.8-Flash-Next Gyro-S (agentionai, 125 Md de paramètres, 48 couches, 512 experts dont 10 actifs), téléchargé le
+  # 2026-11-12 sur demande de l'opérateur, **catalogué sans rôle**. Ses experts sont dans des types de quantification
+  # propres (TQK6/TQK7) qu'aucun llama.cpp officiel ne lit (`invalid ggml type 146`) : il est servi par le moteur Strata, que
+  # `lanceur` désigne (`LlamaServerManager` appelle `lanceur PORT FENETRE` au lieu de llama-server ; mêmes bail, admission et
+  # relais). Mesures de experiments/moe-optimisation (RAPPORT.md § 3), fenêtre 262144, bureau 0,87 Gio :
+  #   prompt de 1 868 jetons lu à 329 tok/s, 33,5 tok/s en génération ; prompt de 126 013 jetons lu à 738 tok/s, 32,1 tok/s
+  #   ensuite ; validé jusqu'à 239 444 jetons de prompt. Le fork strix-llama.cpp, seul llama.cpp qui le lit : 7 tok/s.
+  # `vram_gb` : VRAM du moteur seul (fdinfo), 11,77 Gio, constante : Strata remplit la carte en laissant 4 Gio (`--vram-reserve-mib`).
+  # `ram_gb` : RSS anonyme mesuré (5,8 Gio). Les experts hors carte (environ 17 Gio) vivent dans le cache de fichiers, que
+  # MemAvailable rend libre : avec moins de RAM libre le modèle répond toujours, plus lentement (lectures SSD).
+  # `ctk`/`ctv` décrivent le KV de Strata (`--kv int8`) ; ils ne sont pas passés au lanceur, et un override KV n'a pas d'effet ici.
+  # L'échantillonnage est celui de la fiche du modèle, appliqué par Strata lui-même (1,0 / 0,95 / 20, min_p 0,05).
+  # 2026-11-15, combinaison A du lanceur (k8v4, réserve 2048, prefill auto:16384, aux-cpus, table rocBLAS, cache de
+  # conversations 3072 Mio ; experiments/moe-optimisation/RAPPORT-2026-11-15.md), accord de l'opérateur : 36,7 tok/s à 2k,
+  # 28,8 après 27k, 24,1 après 128k ; prefill 844 tok/s à 27k. Les chiffres ci-dessus sont ceux de l'ancienne config.
+  # `vram_gb` : moteur seul 13,77 Gio (fdinfo), la réserve passant de 4 à 2 Gio. `ram_gb` : RAM anonyme du moteur avec le
+  # cache de conversations plein à 3072 Mio (7,63 Gio relevés) : le budget automatique d'avant, jamais compté, montait à
+  # 7 Gio de plus. `cache_gb` : minimum de MemAvailable relevé à pleine vitesse sous la combinaison A (15,4 Gio) ; 2 046
+  # experts de plus sur la carte en laissent moins à trouver dans le cache de fichiers (16,5 Gio au lieu de 18,5).
+  qwen3.8-flash-gyro-s-262k:
+    # 2026-12-29 : fichiers supprimés (décision de l'opérateur, rôle repris par Mistral).
+    available: false
+    vitesse: {lecture: 650, code: 27, texte: 32, le: "2026-12-24"}
+    vram_gb: 13.8
+    # 2026-11-15 : cache de conversations coupé en 262k (lanceur, `CACHE_CONV`) : 5,13 et 5,17 Gio de RAM anonyme
+    # mesurés sans cache (RAPPORT-2026-11-15.md § 8.1), contre 7,63 à 3072 Mio.
+    ram_gb: 5.2
+    # `cache_gb` : RAM disponible que ses experts doivent trouver dans le cache de fichiers pour tenir leur débit. En
+    # dessous, l'exécuteur le refuse et la Factory replie le rôle sur `repli_ram`, puis sur Tiel (Factory v4, décision
+    # Q10 du 2026-11-12).
+    cache_gb: 15.5
+    # Pas de `repli_ram` (décision de l'opérateur, 2026-11-15, après coup) : sans cache de conversations, la 262k est la
+    # fenêtre la moins gourmande (20,7 Gio) ; la 131k garde son cache (21,7) et sert le rôle `standard`. Refusée, la 262k
+    # passe à Tiel.
+    thinking_control: switch
+    reasoning_efforts: [low, medium, xhigh]
+    reflexion: {direct: {effort: xhigh, budget: 32000}, agent: {effort: medium, budget: 8000}}
+    gguf: Qwen3.8-Flash-Next-Gyro-S-TQ1_0.gguf
+    lanceur: packaging/omarchy/strata-gyro.sh
+    ctk: q8_0
+    ctv: q4_0
+    context: 262144
+    context_max: 262144
+    context_native: 262144
+    # 2026-11-26 : 8 fils et brouillon couplé (strata-gyro.sh), mesurés avec chauffe : rappel 5/5 à 0-25-50-75-100 % d'un
+    # prompt de 205 210 jetons, lu à 903-950 tok/s ; génération 22 à 29 tok/s à cette profondeur ; pic carte 14,18 Gio.
+    # 2026-11-27 : Gyro-S v2 à la place de la v1, même nom de fichier (décision de l'opérateur, meilleure qualité publiée) :
+    # 39,3 tok/s à 2k, rappel 5/5 à 205k lu à 925 tok/s, génération 15 à 23 tok/s à cette profondeur.
+    note: "Gyro-S v2, moteur Strata 0.2.13 (HIP), 8 fils + brouillon couplé : 39.3 tok/s à 2k, prefill 925 tok/s à 205k, rappel 5/5 à 205k (15-23 tok/s à cette profondeur), moteur 13.77 GiB"
+
+  # Même modèle, même lanceur, fenêtre 131 072 (2026-11-15). Rôle `standard` (chat) : elle garde le cache de conversations
+  # (3072 Mio) que la 262k n'a plus, pour les alternances. N'est plus le repli de la 262k. KV épinglé divisé
+  # par deux : RAM anonyme 6,18 Gio avec le cache de conversations plein (3,98 sans). Mesuré : 39,0 tok/s à 2k, 32,1 après
+  # 27k, prefill 843 tok/s, rappel 3/3 (RAPPORT-2026-11-15.md § 4 et § 8).
+  qwen3.8-flash-gyro-s-131k:
+    # 2026-12-29 : fichiers supprimés (décision de l'opérateur, rôle repris par Mistral).
+    available: false
+    vitesse: {lecture: 452, code: 31, texte: 30, le: "2026-12-24"}
+    vram_gb: 13.8
+    ram_gb: 6.2
+    cache_gb: 15.5
+    thinking_control: switch
+    reasoning_efforts: [low, medium, xhigh]
+    reflexion: {direct: {effort: xhigh, budget: 32000}, agent: {effort: medium, budget: 8000}}
+    gguf: Qwen3.8-Flash-Next-Gyro-S-TQ1_0.gguf
+    lanceur: packaging/omarchy/strata-gyro.sh
+    ctk: q8_0
+    ctv: q4_0
+    context: 131072
+    context_max: 131072
+    context_native: 262144
+    # Mesures de la v1 ; le fichier est la v2 depuis le 2026-11-27 (entrée 262k), non remesurée en 131k.
+    note: "moteur Strata (HIP), combinaison A en 131k : 39 tok/s à 2k, 32 à 27k, moteur 13.77 GiB ; repli RAM de la 262k"
+
+  # Inkling 2 Mini (Thinking Machines, 2026-11-20, Apache 2.0), MoE bouclé 26,4 Md dont 3,4 actifs, 128 experts dont 8,
+  # fenêtre native 1 048 576. AD-Q4_K d'AtomicChat (KL 0,008 contre BF16). Servi par son lanceur : l'architecture exige
+  # llama.cpp ≥ b12600 et le lien `actif` est en b12359. Banc du 2026-11-22/25
+  # (experiments/moe-optimisation/RAPPORT-INKLING-2026-11-22.md) : la carte limite, pas le processeur ; Q4 23,3 tok/s,
+  # Q5 21,6, Q8 d'Unsloth (experts NVFP4) 18,6. Raisonnement par `reasoning_effort` (none … xhigh) : `thinking_control: model`.
+  # Sans rôle : à confronter aux rôles d'Arsenal avant d'en recevoir un.
+  inkling-2-mini-q4-64k:
+    # 2026-11-25 : GGUF déplacé sur /mnt/HDD1/Sauvegardes/modeles-retires-2026-11-25 (décision de l'opérateur : Inkling
+    # passe sous Strata, pack SQ-20, packaging/omarchy/strata-inkling.sh, non mesuré à cette date).
+    available: false
+    vram_gb: 14.1
+    ram_gb: 5.2
+    thinking_control: model
+    gguf: Inkling-2-Mini-AD-Q4_K.gguf
+    lanceur: packaging/omarchy/inkling-2-mini.sh
+    sampling: {temperature: 1.0, top_p: 1.0, top_k: 0, min_p: 0.0}
+    ctk: q8_0
+    ctv: q8_0
+    context: 65536
+    context_max: 65536
+    context_native: 1048576
+    note: "8 couches d'experts au processeur, ub 128 : rappel 5/5 à tous les paliers, 24.0 à 20.9 tok/s, prompt 137-198 tok/s, pic 14.1 GiB"
+
+  inkling-2-mini-q4-131k:
+    # 2026-11-25 : GGUF déplacé sur /mnt/HDD1/Sauvegardes/modeles-retires-2026-11-25 (décision de l'opérateur : Inkling
+    # passe sous Strata, pack SQ-20, packaging/omarchy/strata-inkling.sh, non mesuré à cette date).
+    available: false
+    vram_gb: 13.5
+    ram_gb: 7.7
+    thinking_control: model
+    gguf: Inkling-2-Mini-AD-Q4_K.gguf
+    lanceur: packaging/omarchy/inkling-2-mini.sh
+    sampling: {temperature: 1.0, top_p: 1.0, top_k: 0, min_p: 0.0}
+    ctk: q8_0
+    ctv: q8_0
+    context: 131072
+    context_max: 131072
+    context_native: 1048576
+    note: "12 couches non bouclées au processeur, ub 64 : rappel 5/5 à tous les paliers, 22.7 à 17.7 tok/s, prompt 81-126 tok/s, pic 13.46 GiB"
+
+  # Inkling 2 Mini sous Strata (2026-11-26), pack SQ-15, experts plafonnés à 10,8 Gio (strata-inkling.sh) : 37,9 tok/s à
+  # 2k, prompt 153 tok/s, rappel 3/3 à 25-50-75 % de 32k, pic carte 14,55 Gio, RAM 2,9 Gio. Un plantage du moteur HIP
+  # (« Memory access fault ») vu une fois à 10,5 Gio, jamais à 10,8 : onze prompts longs sans incident à ce réglage, dont
+  # cinq de 32k au rappel 5/5 (2026-11-27). Ajoutée au catalogue le 2026-11-27 (décision de l'opérateur, qui juge le
+  # rappel en fin de fenêtre bon sans banc) ; sans rôle.
+  inkling-2-mini-sq15-262k:
+    # 2026-12-29 : fichiers supprimés (décision de l'opérateur, rôle repris par Muse).
+    available: false
+    vitesse: {lecture: 156, code: 37, texte: 39, le: "2026-12-24"}
+    vram_gb: 14.6
+    # Le pack que sert le lanceur : `gguf` sert ici à vérifier sa présence et à dater le profil, rien ne le passe à `-m`.
+    gguf_dir: ~/.local/share/hermes-os-strata/packs/inkling-2-mini-sq15
+    gguf: Inkling-2-Mini-SQ-15.strata
+    ram_gb: 3.0
+    thinking_control: model
+    reasoning_efforts: [low, medium, high, max]
+    reflexion: {direct: {effort: low, budget: 32000}, agent: {effort: low, budget: 8000}}
+    lanceur: packaging/omarchy/strata-inkling.sh
+    sampling: {temperature: 1.0}
+    context: 262144
+    context_max: 262144
+    context_native: 1048576
+    note: "Strata 0.2.21 (strata-inkling 0.1.67), SQ-15, experts 10.8 GiB, KV fp8 : 37.9 tok/s, prompt 153 tok/s, rappel 5/5 à 32k, carte 14.55 GiB"
+
+  # Qwen4-35B-A3B (2026-12-11, téléchargé à la demande de l'opérateur) : build Compact de Strata, sans rôle. Mesuré le
+  # 2026-12-12 (experiments/qwen4-strata/) : rappel 5/5 aux cinq paliers à 131k, 262k et 524k, et à 1 041 906 jetons.
+  # La fenêtre de 131k a quitté le catalogue le 2026-12-24 (décision de l'opérateur : d'autres modèles couvrent les
+  # petites fenêtres) ; le fichier du modèle reste, le 1M le sert.
+  # Sur une carte NVIDIA de 8 Go sous Windows (2026-12-23, pour une RTX 3060 Ti et 32 Go de RAM). `gguf` est
+  # la preuve écrite par `packaging/windows/strata_qwen4.py preparer`, qui a vu le modèle répondre sur cette machine ; les
+  # fichiers sont ceux que Strata choisit. Débit rapporté par des utilisateurs (RTX 3070, 4070 portable, 2070 Super) : 55 à
+  # 110 tok/s. Mesuré sur la machine de référence avec la carte limitée (`--expert-cache 400`, KV int8, 131k) : 5,96 Gio
+  # nets, 54 tok/s en code, lecture 655 tok/s, code secret retrouvé à 31k jetons ; à 9,0 Gio nets, 83 tok/s.
+  qwen4-35b-a3b-compact-8go:
+    vram_gb: 6.6
+    gguf_dir: ~/.local/share/hermes-os-strata/windows
+    gguf: qwen4-pret.json
+    ram_gb: 18.0
+    thinking_control: switch
+    # Les bornes des autres Qwen4 : sans elles, une reflexion qui tourne en rond irait jusqu'au bout de la fenetre (2026-12-29).
+    reflexion: {direct: {budget: 32000}, agent: {budget: 8000}}
+    lanceur: packaging/windows/strata_qwen4.py
+    images: true   # son module de vision vient avec lui, le processeur lit l'image : 2 à 20 s (RTX 3060 Ti, 2026-12-28)
+    context: 131072
+    context_max: 131072
+    context_native: 1048576
+    note: "Strata 0.2.41 sous Windows, carte NVIDIA de 8 Go : jamais essayé là ; ici, carte limitée à 6,0 Gio sous Strata 0.2.35, 54 tok/s (2026-12-23)"
+
+  # Les cartes de 24 Go et plus (2026-12-31) : les paquets moins compressés que Strata publie, reçus et servis par le même
+  # lanceur. Aucun n'a tourné ici, faute de carte : besoins estimés d'après la taille des paquets et le KV mesuré du Compact.
+  qwen4-35b-a3b-balanced-24go:
+    vram_gb: 21.8
+    gguf_dir: ~/.local/share/hermes-os-strata/windows
+    gguf: qwen4-balanced-pret.json
+    ram_gb: 20.0
+    thinking_control: switch
+    reflexion: {direct: {budget: 32000}, agent: {budget: 8000}}
+    lanceur: packaging/windows/strata_qwen4.py
+    images: true
+    context: 262144
+    context_max: 262144
+    context_native: 1048576
+    note: "Paquet Balanced (22,6 Go), pour une carte de 24 Go : besoins estimés, jamais essayé ici (2026-12-31)"
+
+  qwen4-35b-a3b-ultra-32go:
+    vram_gb: 29.5
+    gguf_dir: ~/.local/share/hermes-os-strata/windows
+    gguf: qwen4-ultra-pret.json
+    ram_gb: 20.0
+    thinking_control: switch
+    reflexion: {direct: {budget: 32000}, agent: {budget: 8000}}
+    lanceur: packaging/windows/strata_qwen4.py
+    images: true
+    context: 262144
+    context_max: 262144
+    context_native: 1048576
+    note: "Paquet Ultra (28,1 Go), pour une carte de 32 Go : besoins estimés, jamais essayé ici (2026-12-31)"
+
+  nemochonk-95b-a7b-ultra-48go:
+    vram_gb: 44.0
+    gguf_dir: ~/.local/share/hermes-os-strata/windows
+    gguf: nemochonk-ultra-pret.json
+    ram_gb: 24.0
+    thinking_control: switch
+    reflexion: {direct: {budget: 32000}, agent: {budget: 8000}}
+    lanceur: packaging/windows/strata_qwen4.py
+    images: true   # lues par le processeur
+    context: 262144
+    context_max: 262144
+    context_native: 1048576
+    note: "NemoChonk 95B, paquet Ultra (50,7 Go), pour une carte de 48 Go et plus : besoins estimés, jamais essayé ici (2026-12-31)"
+
+  # Le même pack à sa fenêtre native (demandé par l'opérateur le 2026-12-13), KV q4_0 : le lanceur le choisit seul
+  # au-delà de 524k. Sans rôle. Mémoire du moteur : 6,6 Gio en régime, pic 15,4 Gio (`ram_gb`, 2026-12-12).
+  # 2026-12-24 (demande de l'opérateur : 1 Go pour le bureau) : le lanceur réserve 1 700 Mio. Avant, le moteur prenait
+  # 15,16 Gio, la carte montait à 15,9 sur 15,98 et une page animée faisait déborder 1,5 Gio en RAM (23 tok/s). Rappel 5/5 à
+  # 1 040 940 jetons, 52 tok/s au fond, premier jeton en 26,6 min (49 sous 0.2.29) ; pic 14,72 Gio nets en pleine fenêtre,
+  # 14,26 en usage courant. Réserve de 2 048 Mio : plus lente. Brouillons 3 et 4 : sans gain (experiments/vitesse-2026-12).
+  # 2026-12-23 : sous Strata 0.2.35, il ne démarrait plus (code 5, puis blocage du cache en RAM) ; voir le lanceur.
+  # 0.2.41 (2026-12-24) : lecture doublée, écriture -5 % (69 contre 73), une fois coupée la seconde copie des matrices que cette
+  # version garde sur la carte ; voir le lanceur. Même place prise (14,76 Gio, repos compris).
+  qwen4-35b-a3b-compact-1m:
+    # 2026-12-29 : fichiers supprimés (décision de l'opérateur, rôle repris par Agent-Venus).
+    available: false
+    vitesse: {lecture: 1370, code: 69, texte: 63, le: "2026-12-24"}
+    vram_gb: 14.72
+    gguf_dir: ~/.local/share/hermes-os-strata/packs/qwen4-35b-a3b
+    gguf: Qwen4-35B-A3B-Compact.strata
+    ram_gb: 15.4
+    thinking_control: switch
+    reasoning_efforts: [low, high, xhigh]
+    reflexion: {direct: {effort: high, budget: 32000}, agent: {effort: high, budget: 8000}}
+    lanceur: packaging/omarchy/strata-qwen4.sh
+    # Les consignes de l'agent (21 487 jetons) relues à chaque chargement : 17,4 s, reprises en 0,5 (2026-12-26).
+    slots_disque: true
+    ctk: q4_0
+    ctv: q4_0
+    context: 1048576
+    context_max: 1048576
+    context_native: 1048576
+    note: "Strata 0.2.41, KV q4_0 sur la carte, MTP, 1 Gio laissé au bureau : 61 à 98 tok/s, lecture 1 370 tok/s à 6k et 1 529 à 234k, rappel 5/5 à 234k (60 tok/s) ; à 1,04 M de jetons, 5/5 sous 0.2.35 ; 2026-12-24"
+
+  # RETIRÉS le 2026-12-30 (décision de l'opérateur, remplacés par Swift-Heretic) : `qwen4-35b-heretic-strata-262k` (vision, Studio,
+  # interface de l'Atelier ; experiments/qwen4-heretic-strata), `agent-venus-35b-262k` et `-1m` (chat ; experiments/agent-venus-strata).
+  # Fichiers supprimés, mesures et notes de banc conservées.
+
+  # Swift-Heretic 35B : Swift Qwen4 (UkisAI, réflexion plus courte) décensuré par OS-Software, UD-Q4_K_XL, Apache-2.0. Demandé par
+  # l'opérateur le 2026-12-29 pour remplacer Heretic et Agent-Venus ; en service depuis le 2026-12-30, après son banc. 512k : son plafond.
+  # `ram_gb` est la baisse relevée en service, 19,8 à 2,9 Gio : le moteur se règle sur la RAM libre (22,7 à 3,2 au banc, soit 19,5).
+  # `ram_gb_min` : ce qu'il prend quand son lanceur, faute de RAM, laisse les experts dans le cache de fichiers. L'admission s'y tient.
+  swift-heretic-35b-512k:
+    vitesse: {lecture: 1516, code: 109, le: "2026-12-29"}
+    vram_gb: 14.83
+    gguf_dir: ~/.local/share/hermes-os-strata/packs/swift-heretic-35b-q4kxl
+    gguf: trunk40.gguf
+    ram_gb: 17.0
+    ram_gb_min: 6.5
+    thinking_control: switch
+    reasoning_efforts: [low, high, xhigh]
+    reflexion: {direct: {effort: xhigh, budget: 32000}, agent: {effort: xhigh, budget: 8000}}
+    lanceur: packaging/omarchy/strata-swift-heretic.sh
+    slots_disque: true
+    images: true
+    ctk: q4_0
+    ctv: q4_0
+    context: 524288
+    context_max: 524288
+    context_native: 1048576
+    note: "Strata, KV q4_0, MTP --spec 4, 1 Gio laissé au bureau, experts absents de la carte en RAM : 104 à 76 tok/s, lecture 1 421 à 1 584 tok/s, rappel 5/5 à cinq profondeurs jusqu'à 522 110 jetons, carte 14,83 Gio, 3,2 Gio de RAM libres au plus bas ; 2026-12-29"
+
+  # La version légère (demande de l'opérateur, 2026-12-30), pour les images, le Studio et l'interface de l'Atelier : même fichier, experts
+  # absents de la carte laissés au cache de fichiers. Réduire la seule fenêtre ne rendait rien : 17,2 Gio à 262k, experts en RAM.
+  # Images : sans même ces 5,6 Gio (ComfyUI en plein rendu), le modèle qui voit et tient tout sur la carte.
+  swift-heretic-35b-262k:
+    repli_ram: bonsai2.5-27b-vision-131k
+    vitesse: {lecture: 1492, code: 88, le: "2026-12-30"}
+    vram_gb: 14.83
+    gguf_dir: ~/.local/share/hermes-os-strata/packs/swift-heretic-35b-q4kxl
+    gguf: trunk40.gguf
+    ram_gb: 5.6
+    thinking_control: switch
+    reasoning_efforts: [low, high, xhigh]
+    reflexion: {direct: {effort: xhigh, budget: 32000}, agent: {effort: xhigh, budget: 8000}}
+    lanceur: packaging/omarchy/strata-swift-heretic.sh
+    slots_disque: true
+    images: true
+    ctk: q4_0
+    ctv: q4_0
+    context: 262144
+    context_max: 262144
+    context_native: 1048576
+    note: "Strata, KV q4_0, MTP --spec 4, --mmap-experts : 73 à 91 tok/s, 78,6 à 259 178 jetons, lecture 1 400 à 1 492 tok/s, rappel 5/5 à quatre profondeurs, carte 14,77 Gio, 5,6 Gio de RAM ; plafonné à 10 Gio de RAM : 90 tok/s, lecture 992 ; 2026-12-30"
+
+  # Mistral 5 Nano (NemoChonk 95B, 6,7 Md actifs), pack Compact de Strata, demandé par l'opérateur le 2026-12-26 ; sans rôle.
+  # 30,7 Gio d'experts : ~8 sur la carte, le reste en RAM épinglée selon la place libre, le surplus lu sur le disque. À côté,
+  # ni rendu du Studio ni suite complète. Pas de brouillon DMTP-5 sur RDNA 2 (Strata). Images lues par le processeur.
+  mistral-5-nano-compact-262k:
+    vitesse: {lecture: 440, code: 39, le: "2026-12-29"}   # Strata 0.2.45, à 130 000 jetons
+    vram_gb: 14.3
+    gguf_dir: ~/.local/share/hermes-os-strata/packs/mistral-5-nano
+    gguf: NemoChonk-Nano-95B-A7B-Compact.strata
+    ram_gb: 16.0
+    thinking_control: model
+    reasoning_efforts: [low, high, max]
+    reflexion: {direct: {effort: high, budget: 32000}, agent: {effort: high, budget: 8000}}
+    lanceur: packaging/omarchy/strata-mistral.sh
+    images: true
+    context: 262144
+    context_max: 262144
+    context_native: 1048576
+    note: "Strata 0.2.41 strata-nemochonk 0.1.93, KV q8_0 : 38 tok/s, 21 à 45k et 153k, lecture 361 à 415 tok/s, rappel 4/4 à 153k, images, carte 14.25 Gio ; 2026-12-26"
+
+  # Muse Glimmer 1.5 30B (Meta, dense, Apache-2.0), compressé en IQ3_S par ISTA-DASLab, avec son accélérateur DFlash dans un
+  # fichier à part (`brouillon`). Demande de l'opérateur du 2026-12-24 ; sans rôle, au choix dans l'Arsenal.
+  # Servi par llama.cpp v1.2 : le même modèle sous Strata 0.2.41 écrit quatre fois moins vite sur cette carte (10 à 13 tok/s).
+  # `-ub 256` : 0,5 Gio de moins que 512, pour 3 % de lecture. Brouillons plus longs que 3 : plus lents.
+  # `lecture_gemm` : 264 -> 324 tok/s à 6 000 jetons (packaging/omarchy/llama-lecture-gemm.patch). Sans le correctif, la clé est
+  # sans effet. Mesures : experiments/muse-glimmer-2026-12/RAPPORT.md.
+  muse-glimmer-1.5-30b-262k:
+    vitesse: {lecture: 322, code: 47, texte: 37, le: "2026-12-24"}
+    vram_gb: 14.05
+    gguf_dir: ~/AI/Models/GGUF/muse-glimmer-1.5
+    gguf: Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf
+    brouillon: dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+    lecture_gemm: 32
+    thinking_control: model
+    reasoning_efforts: [low, medium, high, xhigh]
+    reflexion: {direct: {effort: xhigh, budget: 32000}, agent: {effort: high, budget: 8000}}
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 64}
+    ctk: q4_0
+    ctv: q4_0
+    context: 262144
+    context_max: 262144
+    context_native: 1048576
+    extra_args: [--spec-type, "draft-dflash2,ngram-mod", -ub, "256", -np, "1"]
+    note: "llama.cpp v1.2, DFlash + ngram-mod, KV q4_0 : 45 à 50 tok/s (code), 31 à 37 (prose), 76 (réédition exacte), 41 à 220k ; lecture 324 tok/s à 6k, 200 de moyenne sur 220k ; rappel 5/5 à 220 695 jetons ; sonde 3/3 ; carte 13,97 Gio nets ; 2026-12-24"
+
+  # ── downloaded but not yet catalogued for llama.cpp serving ───────────
+  # qwen3-embedding-8b-4k removed 2026-09-27 (G-46): never installed on
+  # either machine that has held this file, never measured, and the
+  # 8B GGUF isn't even the one on disk (4B is). The real embedding model
+  # is deliberately NOT catalogued here: this section feeds the Model
+  # Picker's "force a tag onto the shared rotation" list (port 8090),
+  # and the embedding model must never join that rotation — it runs as
+  # its own always-up CPU process, hermes-os-embedding.service, outside
+  # LlamaServerManager entirely. See backend/embeddings/client.py and
+  # roles.embedding above.
+
+  muse-glimmer-64k:
+    available: false
+    reason: "GGUF not present in ~/AI/Models/GGUF on this machine."
+
+  qwen3.6-35b-128k:
+    available: false
+    reason: "GGUF not present in ~/AI/Models/GGUF on this machine."
+
+  # 2026-10-10 : Qwen3.8-9B-Distill-Heretic-Uncensored (mradermacher, Q8_0, https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF), téléchargé sur demande de l'opérateur. Variante « heretic » (abliteration), pas de tête MTP — extraite telle quelle, pas de quant dédiée. KV f16/f16 retenu après sweep nocturne (charge mesurée 12.5 Gio ; combos testés : f16/f16, q8_0/q8_0). `thinking_control: switch` confirmé par `test_thinking_control_matches_the_template` (lit le vrai template de chat du GGUF) — ma première estimation comportementale (`none`) était fausse, corrigée avant la campagne définitive. Aucun rôle assigné : candidat pour la campagne du Catalogue mesuré, pas encore en service.
+  # RETIRÉ le 2026-10-31 : `qwen3.8-9b-heretic-uncensored-128k` — GGUF supprimé du SSD (copie vérifiée sur /mnt/HDD2/Sauvegardes/modeles), modèle sans rôle. Les commentaires ci-dessus sont son historique de mesure.
+thinking:
+  default: false
+  by_task_type:
+    reasoning: true
+    verification: true
+    planning: true
+    code_analysis: true
+    code_generation: true
+    code_refactor: true

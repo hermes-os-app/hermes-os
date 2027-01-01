@@ -1,0 +1,196 @@
+{
+ "p_prefixe": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": "Studio-sans-projet/agrandis/image"
+  },
+  "_meta": {
+   "title": "$prefixe"
+  }
+ },
+ "lire": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": ""
+  },
+  "_meta": {
+   "title": "$image"
+  }
+ },
+ "modele": {
+  "class_type": "ReCaVSRLoader",
+  "inputs": {
+   "transformer": "transformer.safetensors"
+  }
+ },
+ "decouper": {
+  "class_type": "HermesDecouperTuiles",
+  "inputs": {
+   "image": [
+    "lire",
+    0
+   ],
+   "recouvrement": 64
+  }
+ },
+ "agrandir_0": {
+  "class_type": "ReCaVSRUpscale",
+  "inputs": {
+   "model": [
+    "modele",
+    0
+   ],
+   "images": [
+    "decouper",
+    0
+   ],
+   "scale": 2.0,
+   "color_fix": "wavelet",
+   "seed": 42,
+   "decoder": "flashdecoder",
+   "kernels": "fast",
+   "kv_offload": false,
+   "encoder": "auto",
+   "fps": 24.0
+  }
+ },
+ "images_0": {
+  "class_type": "GetVideoComponents",
+  "inputs": {
+   "video": [
+    "agrandir_0",
+    0
+   ]
+  }
+ },
+ "agrandir_1": {
+  "class_type": "ReCaVSRUpscale",
+  "inputs": {
+   "model": [
+    "modele",
+    0
+   ],
+   "images": [
+    "decouper",
+    1
+   ],
+   "scale": 2.0,
+   "color_fix": "wavelet",
+   "seed": 42,
+   "decoder": "flashdecoder",
+   "kernels": "fast",
+   "kv_offload": false,
+   "encoder": "auto",
+   "fps": 24.0
+  }
+ },
+ "images_1": {
+  "class_type": "GetVideoComponents",
+  "inputs": {
+   "video": [
+    "agrandir_1",
+    0
+   ]
+  }
+ },
+ "agrandir_2": {
+  "class_type": "ReCaVSRUpscale",
+  "inputs": {
+   "model": [
+    "modele",
+    0
+   ],
+   "images": [
+    "decouper",
+    2
+   ],
+   "scale": 2.0,
+   "color_fix": "wavelet",
+   "seed": 42,
+   "decoder": "flashdecoder",
+   "kernels": "fast",
+   "kv_offload": false,
+   "encoder": "auto",
+   "fps": 24.0
+  }
+ },
+ "images_2": {
+  "class_type": "GetVideoComponents",
+  "inputs": {
+   "video": [
+    "agrandir_2",
+    0
+   ]
+  }
+ },
+ "agrandir_3": {
+  "class_type": "ReCaVSRUpscale",
+  "inputs": {
+   "model": [
+    "modele",
+    0
+   ],
+   "images": [
+    "decouper",
+    3
+   ],
+   "scale": 2.0,
+   "color_fix": "wavelet",
+   "seed": 42,
+   "decoder": "flashdecoder",
+   "kernels": "fast",
+   "kv_offload": false,
+   "encoder": "auto",
+   "fps": 24.0
+  }
+ },
+ "images_3": {
+  "class_type": "GetVideoComponents",
+  "inputs": {
+   "video": [
+    "agrandir_3",
+    0
+   ]
+  }
+ },
+ "recoller": {
+  "class_type": "HermesRecollerTuiles",
+  "inputs": {
+   "source": [
+    "lire",
+    0
+   ],
+   "haut_gauche": [
+    "images_0",
+    0
+   ],
+   "haut_droite": [
+    "images_1",
+    0
+   ],
+   "bas_gauche": [
+    "images_2",
+    0
+   ],
+   "bas_droite": [
+    "images_3",
+    0
+   ],
+   "recouvrement": 64,
+   "fondu": 256
+  }
+ },
+ "sortie": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "recoller",
+    0
+   ],
+   "filename_prefix": [
+    "p_prefixe",
+    0
+   ]
+  }
+ }
+}

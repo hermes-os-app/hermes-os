@@ -1,0 +1,13 @@
+[Unit]
+Description=Hermes OS ComfyUI Studio
+After=hermes-os-backend.service
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=%h/.local/bin/hermes-os-comfyui
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

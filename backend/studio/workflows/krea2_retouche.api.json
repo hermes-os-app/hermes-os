@@ -1,0 +1,251 @@
+{
+ "p_prompt": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": ""
+  },
+  "_meta": {
+   "title": "$prompt"
+  }
+ },
+ "p_prefixe": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": "Studio-sans-projet/krea/retouche"
+  },
+  "_meta": {
+   "title": "$prefixe"
+  }
+ },
+ "unet": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "ray_artshoot_v7_int8convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "edit": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "unet",
+    0
+   ],
+   "lora_name": "krea2_identity_edit_v2_r128.safetensors",
+   "strength_model": 1.0
+  }
+ },
+ "clip": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_4b_int8_convrot.safetensors",
+   "type": "krea2",
+   "device": "default"
+  }
+ },
+ "vae": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "qwen_image_vae.safetensors"
+  }
+ },
+ "scene": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": ""
+  },
+  "_meta": {
+   "title": "$scene"
+  }
+ },
+ "planche": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": ""
+  },
+  "_meta": {
+   "title": "$planche?"
+  }
+ },
+ "lat_scene": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "scene",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "lat_planche": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "planche",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "vide": {
+  "class_type": "EmptySD3LatentImage",
+  "inputs": {
+   "width": 896,
+   "height": 1600,
+   "batch_size": 1
+  }
+ },
+ "patch": {
+  "class_type": "Krea2EditModelPatch",
+  "inputs": {
+   "model": [
+    "edit",
+    0
+   ],
+   "source_latent": [
+    "lat_scene",
+    0
+   ],
+   "source_latent_b": [
+    "lat_planche",
+    0
+   ],
+   "ref_boost": 4.0,
+   "ref_boost_a": 1.0,
+   "fit_mode": "fit",
+   "vae": [
+    "vae",
+    0
+   ],
+   "source_image": [
+    "scene",
+    0
+   ],
+   "source_image_b": [
+    "planche",
+    0
+   ],
+   "target_latent": [
+    "vide",
+    0
+   ],
+   "ref_position": "beside (right of target)",
+   "ref_position_a": "aligned (trained)"
+  },
+  "_meta": {
+   "title": "?retouche"
+  }
+ },
+ "pos": {
+  "class_type": "Krea2EditGroundedEncode",
+  "inputs": {
+   "clip": [
+    "clip",
+    0
+   ],
+   "prompt": [
+    "p_prompt",
+    0
+   ],
+   "image": [
+    "scene",
+    0
+   ],
+   "image_b": [
+    "planche",
+    0
+   ],
+   "grounding_px": 768,
+   "system_prompt": ""
+  },
+  "_meta": {
+   "title": "?consigne"
+  }
+ },
+ "neg": {
+  "class_type": "Krea2EditGroundedEncode",
+  "inputs": {
+   "clip": [
+    "clip",
+    0
+   ],
+   "prompt": "",
+   "image": [
+    "scene",
+    0
+   ],
+   "image_b": [
+    "planche",
+    0
+   ],
+   "grounding_px": 768,
+   "system_prompt": ""
+  },
+  "_meta": {
+   "title": "?vide"
+  }
+ },
+ "passe": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "patch",
+    0
+   ],
+   "seed": 9101,
+   "steps": 10,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "denoise": 1.0,
+   "positive": [
+    "pos",
+    0
+   ],
+   "negative": [
+    "neg",
+    0
+   ],
+   "latent_image": [
+    "vide",
+    0
+   ]
+  }
+ },
+ "dec": {
+  "class_type": "VAEDecodeTiled",
+  "inputs": {
+   "samples": [
+    "passe",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ],
+   "tile_size": 512,
+   "overlap": 64,
+   "temporal_size": 64,
+   "temporal_overlap": 8
+  }
+ },
+ "sortie": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "dec",
+    0
+   ],
+   "filename_prefix": [
+    "p_prefixe",
+    0
+   ]
+  }
+ }
+}

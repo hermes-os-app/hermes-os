@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CLI="${HERMES_AGENT_CLI:-${HOME}/.local/bin/hermes}"
+if [[ ! -x "$CLI" ]]; then
+  CLI="$(command -v hermes || true)"
+fi
+
+if [[ -z "$CLI" || ! -x "$CLI" ]]; then
+  echo "Hermes Agent dashboard: CLI 'hermes' introuvable" >&2
+  echo "Définir HERMES_AGENT_CLI vers l'installation locale d'Hermes Agent." >&2
+  exit 1
+fi
+
+exec "$CLI" dashboard \
+  --host "${HERMES_AGENT_DASHBOARD_HOST:-127.0.0.1}" \
+  --port "${HERMES_AGENT_DASHBOARD_PORT:-9119}" \
+  --no-open

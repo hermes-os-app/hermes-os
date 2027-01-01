@@ -1,0 +1,33 @@
+const USAGES: Record<string, string> = {
+  embedding: "Retrouve un souvenir ou un document par son sens. Tourne sur le processeur.",
+  resume_fond: "Tire les souvenirs de tes conversations et les résume, pendant que tu fais autre chose. Tourne sur le processeur.",
+  swift: "Trie les demandes et répond aux plus courtes, tout de suite.",
+  advanced_analysis: "Prend les analyses les plus complexes, rarement.",
+  chat_long: "Tient les conversations très longues. Lent, mais il ne perd pas le fil.",
+  code: "Lit, écrit et réorganise du code.",
+  code_agentic: "Modifie des fichiers tout seul, étape par étape.",
+  double_check: "Relit vite une réponse pour repérer une erreur.",
+  ocr: "Lit le texte d'une image ou d'un document.",
+  orchestrator: "Découpe une mission et répartit le travail.",
+  perception: "Compte, situe et lit ce qui se trouve dans une image.",
+  reasoning: "Raisonne pas à pas et vérifie un résultat.",
+  reasoning_escalation: "Reprend un problème que le raisonnement courant n'a pas résolu. Lent, à garder pour ces cas.",
+  reranker: "Classe les documents trouvés, du plus utile au moins utile.",
+  security: "Contrôle les autorisations et les risques.",
+  standard: "Discute, rédige et extrait des informations.",
+  standard_qualite: "Rédige et résume quand la qualité compte plus que la vitesse.",
+  vision: "Décrit une image ou une capture d'écran.",
+  // Les étapes de l'Atelier.
+  MISSION_PLANNING: "Découpe un gros travail en étapes.",
+  SPEC_WRITER: "Écrit ce qu'il faut construire et comment le vérifier. Prépare aussi ta demande avant de lancer.",
+  TEST_DESIGNER: "Écrit les tests avant le code.",
+  FACTORY_BUILDER: "Écrit le code.",
+  CODE_REVIEW: "Relit le code et rejoue les tests.",
+  SECURITY_REVIEW: "Cherche les failles et les secrets oubliés.",
+  UI_REVIEW: "Regarde les écrans et les essaie.",
+  FAILURE_DIAGNOSIS: "Trouve la cause d'un échec.",
+  TARGETED_REPAIR: "Corrige le défaut trouvé, et rien d'autre.",
+  EVIDENCE_AUDIT: "Compare le résultat à la demande avant de livrer.",
+};
+/** À quoi sert un rôle, en une phrase. Un rôle nouveau garde la description du serveur. */
+export const usageRole = (role: string, description?: string | null) => USAGES[role] ?? description ?? "";

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- `hermes.localhost` ne quitte jamais le téléphone en clair : la liaison chiffre jusqu'au PC (`LienDirect.kt`). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">hermes.localhost</domain>
+    </domain-config>
+</network-security-config>

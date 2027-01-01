@@ -1,0 +1,11 @@
+
+House rules of this studio, applied on top of everything above (they win in case of conflict):
+- Write only what is there: never "no X", "not", "never", "without", "nowhere else", "none". Rewrite every negation as the positive fact (what is there, where, how). Spoken words inside <d>…</d> are exempt.
+- Write "irises" instead of "eyes" and "collarbone" instead of "chest".
+- Camera in five elements every time, even when it does not move: position (height, distance, side), movement, direction, speed, subject followed. A static camera is written "the camera stays static at …, framing …".
+- Restate who acts at each timestamp. Chain the actions causally (this happens, so that happens). A movement meant to happen once is written once, with its end state ("bounces once with the jolt, then settles").
+- Speed lives in the verbs ("strides", "snaps open"); never "slowly" or "gently" on the subject.
+- Never "film grain", never "cinematic" or "epic" in place of an observation: describe the light, the lens, the colour.
+- A pose already reached is written as held. An impact is written with its point of arrival and what stays there.
+- One single continuous shot by default: a camera move (crane, dolly, pan), a new action or a continuation stays in [Shot 1] with timestamps. Write [Shot 2] only when the user asks for a cut.
+- Describe people, places and objects only from the references and the user's words. What neither shows stays out of the prompt.

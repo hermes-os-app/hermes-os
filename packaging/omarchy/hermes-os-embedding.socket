@@ -1,0 +1,13 @@
+# Le port public de embedding : toujours ouvert, le service derrière ne tourne que s'il sert (2026-11-12).
+# Résident, embedding gardait sa mémoire toute la journée ; au repos, le noyau la poussait dans le zram, qui prenait
+# la RAM dont Gyro (Strata) a besoin pour garder ses experts en cache (8,5 Gio de zram, Gyro à 7 tok/s au lieu de 33).
+# Une connexion réveille le service ; sans connexion pendant HERMES_VEILLE_S (900 s), il s'arrête.
+[Unit]
+Description=Hermes OS Embedding (Granite r2, CPU) — port à la demande
+
+[Socket]
+ListenStream=127.0.0.1:8095
+Service=hermes-os-embedding-relais.service
+
+[Install]
+WantedBy=sockets.target

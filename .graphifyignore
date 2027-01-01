@@ -1,0 +1,17 @@
+# graphify (2026-11-18) : le graphe porte le code et la documentation de Hermes OS, pas les rendus ni les essais.
+# .scratch tient des vidéos, des voix et des journaux de banc : la transcription et la passe sémantique les traiteraient.
+.scratch/
+.venv/
+node_modules/
+frontend/.next/
+frontend/node_modules/
+graphify-out/
+android/app/build/
+android/.gradle/
+experiments/**/*.log
+*.mp4
+*.wav
+*.png
+*.jpg
+*.safetensors
+*.gguf

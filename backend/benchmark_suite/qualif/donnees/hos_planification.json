@@ -1,0 +1,66 @@
+{
+  "version": "1.0",
+  "genre": "planification",
+  "description": "Demandes de mission dont certaines étapes sont indispensables et certaines dépendances obligatoires. Le plan est produit avec le prompt système et l'analyseur du décomposeur réel (mission/planner/task_decomposer.py). Contrôles : JSON lisible, 3 à 8 tâches, chaque étape requise présente, chaque ordre requis respecté **et** déclaré dans depends_on (transitivement), livrables distincts.",
+  "repetitions_deep_audit": 2,
+  "cas": [
+    {"id": "plan-01", "quick": true, "categorie": "migration",
+     "demande": "Migre la base SQLite de l'application de notes vers PostgreSQL. Les données existantes doivent être conservées et l'application doit continuer à fonctionner pendant la bascule ; prévois un retour arrière.",
+     "etapes_requises": [
+       {"id": "schema", "motifs": ["sch[ée]ma", "schema", "mod[eè]le de donn[ée]es", "tables?"]},
+       {"id": "migration_donnees", "motifs": ["migr\\w* (les |des )?donn[ée]es", "transf[ée]r\\w* (les |des )?donn[ée]es", "copi\\w* (les |des )?donn[ée]es", "export", "import"]},
+       {"id": "verification", "motifs": ["v[ée]rifi", "valid", "compar", "contr[ôo]l", "test"]},
+       {"id": "bascule", "motifs": ["bascul", "cut-?over", "switch", "mise en production", "d[ée]ploi"]},
+       {"id": "retour_arriere", "motifs": ["retour arri[èe]re", "rollback", "roll back", "revenir", "restaur"]}
+     ],
+     "ordre": [["schema", "migration_donnees"], ["migration_donnees", "verification"], ["verification", "bascule"]]},
+    {"id": "plan-02", "quick": true, "categorie": "fonctionnalite",
+     "demande": "Ajoute à l'API REST de gestion de stock un point d'accès d'export CSV des mouvements, filtrable par date, avec des tests et une mise à jour de la documentation de l'API.",
+     "etapes_requises": [
+       {"id": "conception", "motifs": ["con[cç]e\\w*", "design", "sp[ée]cif", "d[ée]fin\\w* (le |l')?(contrat|format|point d'acc[èe]s|endpoint)", "analys"]},
+       {"id": "implementation", "motifs": ["impl[ée]ment", "d[ée]velopp", "cr[ée]\\w* (le |l')?(point|endpoint|route)", "ajout\\w* (le |l')?(point|endpoint|route)", "code"]},
+       {"id": "tests", "motifs": ["test"]},
+       {"id": "documentation", "motifs": ["document", "openapi", "swagger", "readme"]}
+     ],
+     "ordre": [["implementation", "tests"]]},
+    {"id": "plan-03", "categorie": "incident",
+     "demande": "Les factures PDF générées depuis lundi ont un total TTC faux quand une remise est appliquée. Trouve la cause, corrige-la, et régénère les factures concernées sans renvoyer celles qui étaient justes.",
+     "etapes_requises": [
+       {"id": "reproduction", "motifs": ["reprodui", "reproduc", "isol", "identifi\\w* (la |les )?(cause|factures)", "analys", "diagnost", "enqu[êe]t", "investig"]},
+       {"id": "correction", "motifs": ["corrig", "correct", "fix", "r[ée]par"]},
+       {"id": "test_non_regression", "motifs": ["test", "non[- ]r[ée]gression", "v[ée]rifi"]},
+       {"id": "selection", "motifs": ["identifi\\w* (les )?factures (concern|touch|affect|erron)", "list\\w* (les )?factures", "s[ée]lectionn", "factures (concern|touch|affect|erron)\\w*", "requ[êe]te"]},
+       {"id": "regeneration", "motifs": ["r[ée]g[ée]n[ée]r", "regenerat", "r[ée][ée]dit", "re-?g[ée]n"]}
+     ],
+     "ordre": [["reproduction", "correction"], ["correction", "regeneration"], ["selection", "regeneration"]]},
+    {"id": "plan-04", "categorie": "securite",
+     "demande": "Une clé d'API de production a été publiée par erreur dans un dépôt public il y a deux heures. Traite l'incident.",
+     "etapes_requises": [
+       {"id": "revocation", "motifs": ["r[ée]voqu", "d[ée]sactiv", "invalid", "revok", "rotat"]},
+       {"id": "nouvelle_cle", "motifs": ["nouvelle cl[ée]", "g[ée]n[ée]r\\w* (une )?(nouvelle )?cl[ée]", "rotat", "remplac"]},
+       {"id": "audit_usage", "motifs": ["journa", "logs?", "audit", "usage (frauduleux|anormal)", "acc[èe]s (suspects?|non autoris)", "analys\\w* (l'|les )?(usage|utilisation|acc[èe]s)"]},
+       {"id": "purge_historique", "motifs": ["historique", "purg", "retir\\w* (la cl[ée] )?du d[ée]p[ôo]t", "supprim\\w* (la cl[ée] )?du (d[ée]p[ôo]t|commit)", "filter-repo", "bfg", "r[ée][ée]cri"]}
+     ],
+     "ordre": [["revocation", "purge_historique"]]},
+    {"id": "plan-05", "categorie": "performance",
+     "demande": "La page de recherche du catalogue met 6 secondes à répondre depuis l'ajout de 200 000 produits. Ramène-la sous 500 ms au 95e centile sans changer les résultats renvoyés.",
+     "etapes_requises": [
+       {"id": "mesure_initiale", "motifs": ["mesur", "profil", "bench", "baseline", "r[ée]f[ée]rence", "instrument"]},
+       {"id": "optimisation", "motifs": ["index", "optimis", "cache", "requ[êe]te", "pagination"]},
+       {"id": "equivalence", "motifs": ["m[êe]mes r[ée]sultats", "r[ée]sultats (identiques|inchang)", "non[- ]r[ée]gression", "[ée]quivalen", "compar\\w* (les )?r[ée]sultats", "test"]},
+       {"id": "mesure_finale", "motifs": ["p95", "95", "centile", "re-?mesur", "mesur\\w* (apr[èe]s|final|de nouveau)", "v[ée]rifi\\w* (la )?(latence|performance|temps)", "valid\\w* (la )?(latence|performance)"]}
+     ],
+     "ordre": [["mesure_initiale", "optimisation"], ["optimisation", "mesure_finale"]]},
+    {"id": "plan-06", "categorie": "application",
+     "demande": "Crée une petite application en ligne de commande qui convertit des fichiers Markdown en HTML, avec une option pour générer une table des matières. Fournis des tests et un README.",
+     "etapes_requises": [
+       {"id": "structure", "motifs": ["structur", "initialis", "squelette", "arborescence", "projet", "con[cç]e\\w*", "design"]},
+       {"id": "conversion", "motifs": ["conver", "markdown", "html", "pars"]},
+       {"id": "table", "motifs": ["table des mati[èe]res", "\\btoc\\b", "sommaire"]},
+       {"id": "cli", "motifs": ["ligne de commande", "\\bcli\\b", "argparse", "argument", "option"]},
+       {"id": "tests", "motifs": ["test"]},
+       {"id": "readme", "motifs": ["readme", "document"]}
+     ],
+     "ordre": [["conversion", "table"], ["conversion", "tests"]]}
+  ]
+}

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# L'icône près de l'horloge (packaging/icone.py), avec les ports choisis à l'installation. Python du système : GTK n'est
+# pas dans l'environnement de Hermes OS.
+set -euo pipefail
+[[ -f "${HOME}/.config/hermes-os/environment" ]] && { set -a; source "${HOME}/.config/hermes-os/environment"; set +a; }
+exec /usr/bin/python3 "$(dirname "$(readlink -f "$0")")/../icone.py" "$@"

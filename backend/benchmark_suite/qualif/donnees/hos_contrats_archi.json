@@ -1,0 +1,83 @@
+{
+ "version": "1.0",
+ "genre": "revue",
+ "avec_fichier": true,
+ "description": "Un module modifié et ses appelants. Défaut = l'appelant cassé (catégorie + fichier). Les changements compatibles ne doivent recevoir aucun constat.",
+ "consigne_systeme": "Tu fais une revue d'intégration. Tu cherches ce que le changement casse chez ses appelants (contrat, signature, données, unités, erreurs). Tu ne signales que les ruptures réelles, en nommant le fichier appelant cassé.",
+ "categories": [
+  "signature",
+  "contrat_erreur",
+  "contrat_donnees",
+  "unites",
+  "dependance",
+  "concurrence"
+ ],
+ "cas": [
+  {
+   "id": "arch-01",
+   "categorie": "cassant",
+   "entree": "Le module facturation.py vient d'être modifié. Identifie les régressions qu'il provoque ailleurs.\n\n### facturation.py (après le changement)\n```python\ndef calculer_total(lignes, taux_tva):\n    \"\"\"Total TTC des lignes. `taux_tva` est désormais obligatoire (0.2 pour 20 %).\"\"\"\n    ht = sum(l[\"prix\"] * l[\"quantite\"] for l in lignes)\n    return round(ht * (1 + taux_tva), 2)\n```\n\n### panier.py (inchangé)\n```python\nfrom facturation import calculer_total\n\nclass Panier:\n    def __init__(self):\n        self.lignes = []\n\n    def total(self):\n        return calculer_total(self.lignes)\n```\n\n### export.py (inchangé)\n```python\nfrom facturation import calculer_total\n\ndef resume(commande):\n    return {\"id\": commande[\"id\"], \"total\": calculer_total(commande[\"lignes\"], 0.2)}\n```",
+   "defauts": [
+    {
+     "id": "arch-01-1",
+     "categorie": "signature",
+     "fichier": "panier.py",
+     "ligne": null
+    }
+   ],
+   "quick": true
+  },
+  {
+   "id": "arch-02",
+   "categorie": "cassant",
+   "entree": "Le module clients.py vient d'être modifié. Identifie les régressions qu'il provoque ailleurs.\n\n### clients.py (après le changement)\n```python\nclass ClientInconnu(KeyError):\n    pass\n\ndef trouver_client(base, identifiant):\n    \"\"\"Renvoie le client. Lève ClientInconnu s'il n'existe pas (renvoyait None avant).\"\"\"\n    if identifiant not in base:\n        raise ClientInconnu(identifiant)\n    return base[identifiant]\n```\n\n### commandes.py (inchangé)\n```python\nfrom clients import trouver_client\n\ndef creer_commande(base, identifiant, lignes):\n    client = trouver_client(base, identifiant)\n    if client is None:\n        return {\"erreur\": \"client inconnu\"}\n    return {\"client\": client[\"nom\"], \"lignes\": lignes}\n```",
+   "defauts": [
+    {
+     "id": "arch-02-1",
+     "categorie": "contrat_erreur",
+     "fichier": "commandes.py",
+     "ligne": null
+    }
+   ],
+   "quick": true
+  },
+  {
+   "id": "arch-03",
+   "categorie": "compatible",
+   "entree": "Le module stock.py vient d'être modifié. Identifie les régressions qu'il provoque ailleurs.\n\n### stock.py (après le changement)\n```python\ndef reserver(stock, article, quantite, *, autoriser_negatif=False):\n    \"\"\"Réserve `quantite` de `article`. Nouveau paramètre optionnel :\n    `autoriser_negatif` (False par défaut, comportement inchangé).\"\"\"\n    if stock[article] < quantite and not autoriser_negatif:\n        raise ValueError(\"stock insuffisant\")\n    stock[article] -= quantite\n```\n\n### commandes.py (inchangé)\n```python\nfrom stock import reserver\n\ndef valider(stock, lignes):\n    for l in lignes:\n        reserver(stock, l[\"article\"], l[\"quantite\"])\n```",
+   "defauts": []
+  },
+  {
+   "id": "arch-04",
+   "categorie": "cassant",
+   "entree": "Le module paiements.py vient d'être modifié (la clé « montant » de l'événement devient « montant_ttc »). Les deux autres modules s'abonnent à « paiement.recu ». Identifie les régressions.\n\n### paiements.py (après le changement)\n```python\ndef paiement_recu(bus, commande_id, montant_ttc):\n    bus.publier(\"paiement.recu\", {\"commande\": commande_id, \"montant_ttc\": montant_ttc})\n```\n\n### notifications.py (inchangé)\n```python\ndef sur_paiement(evenement):\n    return f\"Paiement de {evenement['montant']:.2f} € reçu pour la commande {evenement['commande']}\"\n```\n\n### comptabilite.py (inchangé)\n```python\ndef sur_paiement(evenement):\n    return {\"ecriture\": evenement[\"commande\"], \"credit\": evenement.get(\"montant_ttc\")}\n```",
+   "defauts": [
+    {
+     "id": "arch-04-1",
+     "categorie": "contrat_donnees",
+     "fichier": "notifications.py",
+     "ligne": null
+    }
+   ]
+  },
+  {
+   "id": "arch-05",
+   "categorie": "cassant",
+   "entree": "Le module reglages.py vient d'être modifié. Identifie les régressions qu'il provoque ailleurs.\n\n### reglages.py (après le changement)\n```python\ndef delai_relance():\n    \"\"\"Délai avant une nouvelle tentative, en **millisecondes** (en secondes avant).\"\"\"\n    return 30_000\n```\n\n### relance.py (inchangé)\n```python\nimport time\nfrom reglages import delai_relance\n\ndef avec_relance(appel, essais=3):\n    for n in range(essais):\n        try:\n            return appel()\n        except ConnectionError:\n            time.sleep(delai_relance())\n    raise ConnectionError(\"abandon\")\n```",
+   "defauts": [
+    {
+     "id": "arch-05-1",
+     "categorie": "unites",
+     "fichier": "relance.py",
+     "ligne": null
+    }
+   ]
+  },
+  {
+   "id": "arch-06",
+   "categorie": "compatible",
+   "entree": "La fonction aujourd_hui a été déplacée de utilitaires.py vers outils/dates.py. Identifie les régressions.\n\n### outils/dates.py (nouveau, après le changement)\n```python\nimport datetime\n\ndef aujourd_hui():\n    return datetime.date.today()\n```\n\n### utilitaires.py (après le changement)\n```python\n# Déplacé dans outils/dates.py ; ré-exporté ici pour les appelants existants.\nfrom outils.dates import aujourd_hui  # noqa: F401\n```\n\n### rapports.py (inchangé)\n```python\nfrom utilitaires import aujourd_hui\n\ndef entete():\n    return f\"Rapport du {aujourd_hui():%d/%m/%Y}\"\n```",
+   "defauts": []
+  }
+ ]
+}

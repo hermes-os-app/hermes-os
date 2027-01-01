@@ -1,0 +1,50 @@
+# Liste blanche de la sortie réseau du terminal isolé (proxy `config/docker/proxy`).
+#
+# Courte exprès : un domaine autorisé reste un canal de sortie possible (un
+# dépôt public sur GitHub reçoit ce qu'on y pousse). L'opérateur ajoute les
+# siens depuis l'interface (Sécurité → Sortie réseau) ; ces ajouts vivent sous
+# la racine d'état et survivent aux mises à jour, jamais dans ce fichier.
+#
+# `*.exemple.org` = ses sous-domaines seulement ; `exemple.org` = lui seul.
+ports: [443]
+domaines:
+  # Python
+  - pypi.org
+  - files.pythonhosted.org
+  # JavaScript
+  - registry.npmjs.org
+  - registry.yarnpkg.com
+  # Rust
+  - crates.io
+  - static.crates.io
+  - index.crates.io
+  # Go
+  - proxy.golang.org
+  - sum.golang.org
+  # Java / Android
+  - repo.maven.apache.org
+  - repo1.maven.org
+  - services.gradle.org
+  - plugins.gradle.org
+  - dl.google.com
+  - maven.google.com
+  # Ruby
+  - rubygems.org
+  - index.rubygems.org
+  # Navigateurs de Playwright (tests d'interface des sites construits par la Factory)
+  - playwright.azureedge.net
+  - playwright.download.prss.microsoft.com
+  - cdn.playwright.dev
+  # Paquets Debian, dans le conteneur jetable seulement (apt en https : les ports restent 443)
+  - deb.debian.org
+  - security.debian.org
+  # Code source
+  - github.com
+  - codeload.github.com
+  - objects.githubusercontent.com
+  - raw.githubusercontent.com
+  - gitlab.com
+  # Documentation courante
+  - docs.python.org
+  - developer.mozilla.org
+  - nodejs.org

@@ -1,0 +1,18 @@
+# Démarré par son relais (hermes-os-decide.socket) à la première connexion, arrêté quand le relais n'en a plus
+# besoin (2026-11-12). Au repos il tenait 3,4 Gio, tout entiers dans le zram. Le préchauffage du chat
+# (`conversation/prechauffage.py`) le réveille pendant la frappe ; un classement qui arrive avant la fin du
+# chargement retombe sur les règles de repli, comme avant (`integrations/laya/client.py`, 1,5 s).
+[Unit]
+Description=Hermes OS Decide (GLiNER2.5-Decide, System 1 routing classifier, CPU, à la demande)
+StopWhenUnneeded=yes
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/hermes-os/environment
+Environment=HERMES_DECIDE_PORT=18099
+ExecStart=%h/.local/bin/hermes-os-decide
+ExecStartPost=/bin/sh -c 'for i in $(seq 240); do curl -fs http://127.0.0.1:18099/health | grep -q ready && exit 0; sleep 0.5; done; exit 1'
+Restart=on-failure
+RestartSec=5
+# CPU only, never competes for VRAM.
+Nice=5

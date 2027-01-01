@@ -1,0 +1,176 @@
+/* La Garde : une page, sept cartes, six tiroirs. Importé par `features/garde/garde-view.tsx`.
+   Sous 900 px tout tient en une colonne et chaque commande fait 44 px : le téléphone sert à répondre à une demande
+   d'une main, pas à viser un interrupteur de 16 px. Aucune couleur ici : tout vient du thème. */
+
+.garde button { min-height: 32px; }
+.garde .b-bouton { min-height: 36px; }
+.garde :focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+
+.garde-page { display: flex; flex-direction: column; gap: 20px; padding-bottom: 24px; }
+.garde-tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.garde-tete h1 { font: 600 24px/1.25 var(--f-titre); color: var(--hermes-text-bright); text-wrap: balance; }
+.garde-tete h1 em { font-style: normal; color: var(--hot); }
+.garde-gestes { display: flex; flex: none; gap: 10px; }
+
+.garde-grille { display: grid; gap: 16px; grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-areas:
+    "aegis aegis aegis aegis aegis autonomie autonomie autonomie autonomie athena athena athena"
+    "sante sante sante sante sante services services services services services services services"
+    "agent agent agent agent regles regles regles regles omarchy omarchy omarchy omarchy"; }
+
+.garde-carte { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 14px;
+  background: color-mix(in srgb, var(--hermes-card) 62%, transparent); }
+.garde-carte > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 20px 0; }
+.garde-carte h2 { font: 600 17px/1.3 var(--f-titre); color: var(--hermes-text-bright); }
+.garde-resume { font: 400 14px/1.4 var(--f-texte); color: var(--hermes-muted); text-align: right; }
+.garde-corps { display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; padding: 12px 20px 18px; }
+
+/* Un lien n'est pas une alerte : la couleur vive le faisait passer pour un défaut à côté des points de santé. */
+.garde-lien { align-self: flex-start; color: var(--hermes-text); font-size: 14px; text-align: left; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; }
+.garde-lien:hover { color: var(--ember); text-decoration-color: currentColor; }
+
+/* Une ligne qui s'ouvre : tout sa largeur est la cible. */
+.garde-ligne { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 36px; text-align: left; font-size: 14px;
+  color: var(--hermes-text); border-top: 1px solid var(--line); }
+.garde-ligne:first-child { border-top: none; }
+button.garde-ligne:hover { color: var(--hermes-text-bright); }
+.garde-ligne > :last-child:not(:first-child) { margin-left: auto; }
+
+.garde-choix { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; margin-top: 14px; }
+.garde-choix > * { white-space: nowrap !important; }
+
+.garde-pli { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px !important; padding: 8px 0; text-align: left; }
+main .garde-pli.garde-pli { flex-wrap: nowrap; }
+.garde-pli i { flex: none; width: 14px; text-align: center; font: 400 18px/1 var(--f-mono); color: var(--hermes-muted); }
+.garde-pli span { font: 600 16px/1.3 var(--f-titre); color: var(--hermes-text-bright); }
+.garde-pli small { flex: none; max-width: 46%; margin-left: auto; overflow-wrap: normal; word-break: normal; font-size: 14px; color: var(--hermes-muted); text-align: right; }
+.garde-pli:hover span { color: var(--hot); }
+
+/* Le geste reste visible pendant qu'on parcourt un long nuancier. */
+.garde-appliquer { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 16px; margin: 20px 0 8px;
+  padding: 12px 0; border-top: 1px solid var(--line-2); background: var(--hermes-bg); }
+
+.garde-services { display: grid; gap: 0 28px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.garde-service { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 0; border-top: 1px solid var(--line); }
+.garde-service p { min-width: 0; flex: 1; }
+.garde-service b { display: block; font-weight: 500; font-size: 14px; color: var(--hermes-text-bright); }
+.garde-service small { display: block; font-size: 13px; line-height: 1.35; color: var(--hermes-muted); }
+.garde-bascule { position: relative; flex: none; width: 52px; height: 32px; }
+.garde-bascule i { position: absolute; inset: 5px 4px; border: 1px solid var(--line-2); border-radius: 99px; background: var(--cendre); transition: background .15s; }
+.garde-bascule i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--hermes-muted); transition: transform .15s, background .15s; }
+.garde-bascule[aria-checked="true"] i { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 26%, transparent); }
+.garde-bascule[aria-checked="true"] i::after { transform: translateX(22px); background: var(--ok); }
+.garde-bascule[data-etat="arme"] i { border-color: var(--alarm); }
+.garde-bascule[data-etat="arme"] i::after { background: var(--alarm); }
+.garde-bascule[data-etat="attente"] i::after { transform: translateX(11px); background: var(--hot); }
+.garde-bascule:disabled { opacity: .55; cursor: not-allowed; }
+
+.garde-niveaux { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; }
+.garde-niveaux button { min-height: 44px; padding: 4px; font-size: 14px; color: var(--hermes-muted); border-left: 1px solid var(--line); }
+.garde-niveaux button:first-child { border-left: none; }
+.garde-niveaux button[data-vigueur] { color: var(--hermes-bg-deep); background: var(--ember); font-weight: 600; }
+.garde-niveaux button[aria-pressed="true"]:not([data-vigueur]) { color: var(--hermes-text-bright); box-shadow: inset 0 0 0 2px var(--hot); }
+
+.garde-cadran { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 18px; width: 100%;
+  padding: 12px 0; text-align: left; border-top: 1px solid var(--line); }
+.garde-cadran:first-child { border-top: none; }
+.garde-cadran svg { width: 76px; height: auto; font-family: var(--f-titre); color: var(--hermes-text-bright); }
+.garde-cadran:hover:not(:disabled) b { color: var(--hot); }
+
+.garde-bunker { position: relative; overflow: hidden; user-select: none; touch-action: none; }
+.garde-bunker > i { position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; transition: transform .2s;
+  background: color-mix(in srgb, var(--alarm) 45%, transparent); }
+.garde-bunker[data-tient] > i { transform: scaleX(1); transition: transform 1.5s linear; }
+.garde-bunker > span { position: relative; }
+
+.garde-voile { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--hermes-bg-deep) 70%, transparent); }
+.garde-tiroir { position: fixed; z-index: 50; top: var(--bar-h); right: 0; bottom: var(--foot-h); width: min(1180px, 82vw); overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 28px 32px; border-left: 1px solid var(--line); background: var(--hermes-bg); }
+.garde-tiroir-tete { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin: 0 -28px 16px; padding: 12px 28px; border-bottom: 1px solid var(--line); background: var(--hermes-bg); }
+.garde-tiroir-tete > button { flex: none; white-space: nowrap; }
+main .garde-tiroir-tete.garde-tiroir-tete { flex-wrap: nowrap; }
+.garde-tiroir-tete > span { font: 600 17px/1.3 var(--f-titre); color: var(--hermes-text-bright); }
+
+/* Des colonnes de données : l'en-tête reste une vraie cellule, une ligne se lit d'un trait. */
+.garde-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+/* Deux tableaux de services l'un sous l'autre : mêmes colonnes, sinon l'œil repart à zéro au second. */
+.garde-memes-colonnes .garde-table { table-layout: fixed; }
+.garde-memes-colonnes .garde-table thead th:first-child { width: 50%; }
+.garde-memes-colonnes .garde-table thead th:nth-child(2) { width: 14%; }
+.garde .b-champ input { align-self: stretch; font: 400 14px/1.4 var(--f-texte); }
+.garde-table caption { padding-bottom: 8px; text-align: left; color: var(--hermes-muted); }
+.garde-table th { padding: 8px 12px 8px 0; text-align: left; font-weight: 500; color: var(--hermes-muted); }
+.garde-table thead th { border-bottom: 1px solid var(--line-2); font-size: 13px; }
+.garde-table tbody th { color: var(--hermes-text-bright); }
+.garde-table td { padding: 8px 12px 8px 0; color: var(--hermes-text); }
+.garde-table tbody tr + tr > * { border-top: 1px solid var(--line); }
+.garde-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* La frise de la carte graphique : vingt-quatre heures, une piste par usage. */
+.garde-frise { margin-top: 24px; }
+.garde-frise-heures, .garde-frise-piste { position: relative; margin-left: 300px; }
+.garde-frise-heures { height: 22px; font-size: 13px; color: var(--hermes-muted); }
+.garde-frise-heures span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.garde-frise-ligne { position: relative; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line); }
+.garde-frise-ligne p { width: 280px; }
+.garde-frise-ligne b { display: block; font-weight: 500; font-size: 14px; color: var(--hermes-text-bright); }
+.garde-frise-ligne small { display: block; font-size: 13px; line-height: 1.4; color: var(--hermes-muted); }
+.garde-frise-piste { position: absolute; inset: 8px 0 8px 0; border-radius: 6px; background: var(--cendre); overflow: hidden; }
+.garde-frise-piste i { position: absolute; top: 6px; bottom: 6px; min-width: 4px; border-radius: 4px; background: var(--ember); }
+.garde-frise-piste i[data-genre="prevu"] { background: var(--hermes-muted); }
+.garde-frise-piste i[data-genre="reserve"] { top: 2px; bottom: 2px; border: 2px solid var(--hot); background: transparent; }
+.garde-frise-piste i[data-ouvert] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.garde-frise-piste i.garde-frise-ici { top: 0; bottom: 0; width: 2px; min-width: 2px; border-radius: 0; background: var(--hermes-text-bright); }
+
+@media (min-width: 1900px) {
+  .garde-grille { gap: 20px; grid-template-areas:
+    "aegis aegis aegis aegis autonomie autonomie autonomie regles regles regles athena athena"
+    "sante sante sante services services services services services agent agent omarchy omarchy"; }
+}
+
+@media (max-width: 899px) {
+  .garde button, .garde .b-bouton { min-height: 44px; }
+  .garde input:not([type="checkbox"]):not([type="radio"]), .garde select { min-height: 44px; font-size: 16px; }
+  .garde input[type="checkbox"] { width: 22px; height: 22px; }
+  .garde-page { gap: 14px; }
+  .garde-tete { flex-direction: column; align-items: stretch; gap: 14px; }
+  .garde-tete h1 { font-size: 21px; }
+  .garde-gestes > * { flex: 1; }
+  .garde-grille { display: flex; flex-direction: column; gap: 10px; }
+  .garde-carte { border-radius: 10px; }
+  .garde-plier { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px !important; padding: 8px 16px; text-align: left; font: inherit; color: inherit; }
+  main .garde-plier.garde-plier { flex-wrap: nowrap; }
+  .garde-plier .garde-resume { margin-left: auto; }
+  .garde-plier i { width: 14px; flex: none; text-align: center; font: 400 18px/1 var(--f-mono); color: var(--hermes-muted); }
+  .garde-corps { padding: 0 16px 16px; }
+  .garde-ligne { min-height: 48px; }
+  .garde-services { grid-template-columns: minmax(0, 1fr); }
+  .garde-bascule { width: 56px; height: 44px; }
+  .garde-bascule i { inset: 9px 4px; }
+  .garde-bascule i::after { top: 5px; }
+  .garde-bascule[aria-checked="true"] i::after { transform: translateX(26px); }
+  main .garde-cadran.garde-cadran { grid-template-columns: 60px minmax(0, 1fr); gap: 4px 14px; }
+  .garde-cadran svg { width: 60px; grid-row: 1 / 3; }
+  .garde-cadran > :last-child { grid-column: 2; }
+  .garde-tiroir { left: 0; width: auto; padding: 0 16px 24px; border-left: none; }
+  .garde-tiroir-tete { margin: 0 -16px 12px; padding: 8px 16px; }
+
+  .garde-frise-heures, .garde-frise-piste { margin-left: 0; }
+  .garde-frise-ligne p { width: auto; margin-bottom: 8px; }
+  .garde-frise-piste { position: relative; inset: auto; height: 28px; }
+
+  /* Un tableau de cinq colonnes ne se lit pas à 390 px : chaque ligne devient une fiche, l'en-tête reste lu à voix haute. */
+  .garde-table.fiches thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .garde-table.fiches tr { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 12px 0; }
+  .garde-table.fiches tbody tr + tr { border-top: 1px solid var(--line); }
+  .garde-table.fiches tbody tr + tr > * { border-top: none; }
+  .garde-table.fiches th, .garde-table.fiches td { padding: 0; }
+  .garde-table.fiches tbody th { flex: 1 0 100%; }
+  .garde-table.fiches td[data-mot]::after { content: " " attr(data-mot); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garde-bascule i, .garde-bascule i::after { transition: none; }
+}

@@ -1,0 +1,78 @@
+# Acquisition des dépendances d'une mission — politique déclarative.
+#
+# Le terminal de Hermes Agent tourne dans un conteneur sans réseau
+# (config/hooks/terminal_isole.py, `docker_network: false`) et ce fichier
+# ne le change pas : une mission qui a besoin de paquets les reçoit par
+# un outil gouverné de Hermes OS (backend/tools/dependances.py), qui les
+# télécharge SUR L'HÔTE, sans exécuter une ligne de leur code, et les
+# dépose dans le workspace où le build hors-ligne du conteneur les lit.
+#
+# Tout ce qui n'est pas écrit ici est refusé : un registre absent de cette
+# liste, une option `--index-url` / `--extra-index-url` / `--find-links`
+# dans un requirements, une source git, URL ou chemin local dans un
+# lockfile, un `resolved` npm hors du registre listé. Il n'existe aucun
+# repli permissif — ni registre de secours, ni activation du réseau du
+# conteneur. Élargir cette liste est un acte délibéré et relu, comme
+# ajouter un runner à config/verification.yaml.
+
+# Où le cache est déposé, relatif à la racine du workspace. Le conteneur le
+# voit sous /workspace/<ce chemin>. `.hermes/` est exclu de la comparaison
+# avant/après des missions (backend/mission/verification.py) : un cache
+# téléchargé n'est pas un livrable.
+dossier: .hermes/deps
+
+# Le téléchargement est borné : un lockfile de dix mille paquets ou un
+# registre qui ne répond plus ne doivent pas tenir un fil du backend.
+delai_s: 900
+taille_max_mo: 2048
+
+pip:
+  # L'index simple de PyPI, seul autorisé. Les fichiers eux-mêmes sont
+  # servis par files.pythonhosted.org ; ce n'est pas l'hôte qui garantit
+  # leur contenu mais le hash épinglé de chaque exigence, vérifié par pip
+  # (`--require-hashes`) puis recalculé ici sur le disque.
+  index: https://pypi.org/simple
+  # Cherchés à la racine du workspace, dans cet ordre. Un `uv.lock` se
+  # convertit avec `uv export --format requirements-txt` (hashes inclus).
+  fichiers:
+    - requirements.lock
+    - requirements.txt
+  algorithmes_hash: [sha256, sha384, sha512]
+  # Roues seulement : une sdist se construit, et construire exécute le
+  # code du paquet (setup.py, backend PEP 517) — sur l'hôte.
+  #
+  # La cible est l'interpréteur du CONTENEUR, pas celui de l'hôte :
+  # l'image hermes-os/terminal-android:1 dérive de
+  # nikolaik/python-nodejs:python3.11-nodejs20 (Debian, glibc, x86_64).
+  # L'hôte tourne en 3.14 ; télécharger pour lui livrerait des roues que le
+  # conteneur refuse. À changer avec l'image.
+  cible:
+    python_version: "3.11"
+    implementation: cp
+    abis: [cp311, abi3, none]
+    plateformes:
+      - manylinux_2_36_x86_64
+      - manylinux_2_34_x86_64
+      - manylinux_2_28_x86_64
+      - manylinux_2_17_x86_64
+      - manylinux2014_x86_64
+      - manylinux2010_x86_64
+      - manylinux1_x86_64
+      - linux_x86_64
+    # Pour évaluer les marqueurs d'environnement (`; sys_platform == …`)
+    # comme le conteneur les évaluera.
+    marqueurs:
+      os_name: posix
+      sys_platform: linux
+      platform_system: Linux
+      platform_machine: x86_64
+      implementation_name: cpython
+      platform_python_implementation: CPython
+      python_version: "3.11"
+      python_full_version: "3.11.0"
+
+npm:
+  registre: https://registry.npmjs.org/
+  # sha1 est refusé : une collision y est démontrée, l'intégrité n'en
+  # serait plus une.
+  algorithmes_integrite: [sha512, sha384, sha256]

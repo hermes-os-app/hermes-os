@@ -1,0 +1,106 @@
+diff --git a/loader.py b/loader.py
+index ef5b9a3..869a4c5 100644
+--- a/loader.py
++++ b/loader.py
+@@ -12,7 +12,7 @@ from .ops import GGMLTensor
+ from .dequant import is_quantized, dequantize_tensor
+ from .quant_ops import make_quantized
+ 
+-IMG_ARCH_LIST = {"flux", "sd1", "sdxl", "sd3", "aura", "hidream", "cosmos", "ltxv", "hyvid", "wan", "lumina2", "qwen_image", "ideogram4", "krea2"}
++IMG_ARCH_LIST = {"flux", "sd1", "sdxl", "sd3", "aura", "hidream", "cosmos", "ltxv", "hyvid", "wan", "lumina2", "qwen_image", "ideogram4", "krea2", "minimax_h3"}
+ TXT_ARCH_LIST = {"t5", "t5encoder", "llama", "qwen2vl", "qwen3", "qwen3vl", "gemma3", "gemma4"}
+ VIS_TYPE_LIST = {"clip-vision", "mmproj"}
+ 
+@@ -203,6 +203,11 @@ def gguf_sd_loader(path, handle_prefix="model.diffusion_model.", is_text_model=F
+             state_dict[sd_key] = torch_tensor.view(torch.bfloat16).reshape(*shape)
+         elif tensor.tensor_type in {gguf.GGMLQuantizationType.F32, gguf.GGMLQuantizationType.F16}:
+             state_dict[sd_key] = torch_tensor.view(*shape)
++        elif tensor.tensor_type in {gguf.GGMLQuantizationType.I8, gguf.GGMLQuantizationType.I16,
++                                    gguf.GGMLQuantizationType.I32, gguf.GGMLQuantizationType.I64}:
++            # Des octets rangés en entiers (le `tokenizer_json` du Gemma 4 de LTX), pas des poids :
++            # quantifiés en VRAM dynamique, `.tolist()` échouait (Hermes OS, 2026-11-16).
++            state_dict[sd_key] = torch_tensor.view(*shape)
+         elif dynamic:
+             state_dict[sd_key] = make_quantized(torch_tensor, tensor.tensor_type, shape)
+         else:
+@@ -734,8 +739,12 @@ def inject_qwen3vl_detection_markers(sd):
+     else:
+         marker_key = "model.visual.deepstack_merger_list.0.norm.weight"
+ 
+-    sd[marker_key] = torch.zeros(merge_dim)
+-    if lm_hidden != 5120:
++    # Hermes OS, 2026-12-05 : un GGUF qui porte sa tour visuelle (« …_vis.gguf », tenseurs `visual.*`) n'a pas de
++    # mmproj à côté ; les marqueurs écrasaient alors la vraie norme du premier fusionneur deepstack par des zéros, et
++    # les images de référence étaient vues de travers sans le moindre message.
++    if marker_key not in sd:
++        sd[marker_key] = torch.zeros(merge_dim)
++    if lm_hidden != 5120 and "model.visual.merger.linear_fc2.weight" not in sd:
+         sd["model.visual.merger.linear_fc2.weight"] = torch.zeros(lm_hidden, merge_dim)
+ 
+ def gguf_clip_loader(path, dynamic=False):
+@@ -769,11 +778,18 @@ def gguf_clip_loader(path, dynamic=False):
+             sd = sd_map_replace(sd, GEMMA3_SD_MAP)
+             sd = gemma3_norm_corrections(sd)
+         elif arch == "gemma4":
+-            sd = sd_map_replace(sd, GEMMA4_SD_MAP)
++            # Un GGUF converti depuis les noms Hugging Face (`model.layers.*`) n'a rien
++            # à renommer : la table, faite pour `blk.*`, y changeait chaque `*_proj.weight`
++            # en `*_per_layer_projection.weight` (Hermes OS, 2026-11-15).
++            if any(k.startswith("blk.") for k in sd):
++                sd = sd_map_replace(sd, GEMMA4_SD_MAP)
+ 
+             # temporary workaround
+             sd["model.embed_tokens.weight"] = dequantize_tensor(sd["model.embed_tokens.weight"], dtype=torch.bfloat16)
+-            sd["model.embed_tokens_per_layer.weight"] = dequantize_tensor(sd["model.embed_tokens_per_layer.weight"], dtype=torch.bfloat16).as_subclass(torch.Tensor)
++            # Le 12B n'a pas de table par couche (seuls les petits Gemma 4 en ont) :
++            # la supposer faisait échouer l'encodeur de LTX 2.5 (Hermes OS, 2026-11-15).
++            if "model.embed_tokens_per_layer.weight" in sd:
++                sd["model.embed_tokens_per_layer.weight"] = dequantize_tensor(sd["model.embed_tokens_per_layer.weight"], dtype=torch.bfloat16).as_subclass(torch.Tensor)
+             sd["model.norm.weight"] = dequantize_tensor(sd["model.norm.weight"], dtype=torch.bfloat16)
+         else:
+             sd = sd_map_replace(sd, LLAMA_SD_MAP)
+diff --git a/nodes.py b/nodes.py
+index 28bd645..f37c84c 100644
+--- a/nodes.py
++++ b/nodes.py
+@@ -1,4 +1,6 @@
++import os
+ # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
++import time
+ import torch
+ import logging
+ import inspect
+@@ -96,8 +98,16 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
+         op_key = key.rsplit('.', 1)[0]
+         if not self.mmap_released and op_key in self.named_modules_to_munmap:
+             # TODO: possible to OOM, find better way to detach
+-            self.named_modules_to_munmap[op_key].to(self.load_device).to(self.offload_device)
+-            del self.named_modules_to_munmap[op_key]
++            module = self.named_modules_to_munmap.pop(op_key)
++            # Un paramètre posé sur un module parent (`adaln_t_table` de MiniMax H3) nommait
++            # le modèle entier : tout le débruiteur allait sur la carte puis revenait en RAM,
++            # à chaque chargement partiel. Seules les feuilles sont détachées du mmap
++            # (Hermes OS, 2026-11-16).
++            if next(module.children(), None) is None:
++                _t0 = time.time()
++                module.to(self.load_device).to(self.offload_device)
++                if time.time() - _t0 > 2:
++                    logging.warning(f"GGUF munmap lent : {op_key} {time.time() - _t0:.1f} s")
+         super().pin_weight_to_device(key)
+ 
+     mmap_released = False
+diff --git a/quant_ops.py b/quant_ops.py
+index a31c2ac..16ac10c 100644
+--- a/quant_ops.py
++++ b/quant_ops.py
+@@ -31,7 +31,9 @@ from .dequant import dequantize_functions, TORCH_COMPATIBLE_QTYPES, is_quantized
+ COMPILED_DEQUANT_FUNCTIONS = {}
+ if hasattr(torch, 'compile'):
+     for k, func in dequantize_functions.items():
+-        COMPILED_DEQUANT_FUNCTIONS[k] = torch.compile(func)
++        # Hermes OS, 2026-11-29 : le noyau Triton compilé du Q6_K tuait ComfyUI (segfault, ROCm, RX 6800) avec
++        # LTX-2.5 non censuré, 3 fois sur 4 ; sans compilation, 2 sur 2. Le Q6_K reste en PyTorch simple.
++        COMPILED_DEQUANT_FUNCTIONS[k] = func if k == gguf.GGMLQuantizationType.Q6_K else torch.compile(func)
+ else:
+     COMPILED_DEQUANT_FUNCTIONS = dequantize_functions.copy()
+    

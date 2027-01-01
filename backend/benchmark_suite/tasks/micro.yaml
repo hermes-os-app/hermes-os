@@ -1,0 +1,540 @@
+# MICRO battery — Hermes Benchmark Suite.
+#
+# MICRO is the smallest/fastest routing role: instruction following,
+# extraction, short reasoning, structured output, tool use, state and
+# recovery. Difficulty rises through structure — more constraints, more
+# required fields, harder extraction with distractors, tool recovery with
+# injected failures — never through longer prompts alone. S1-2 easy,
+# S3-4 medium, S5-6 hard, S7-8 expert.
+#
+# See backend/benchmark_suite/tools_sim.py for the tool/world contract
+# every `tools:`/`world:`/`checks:` entry below refers to.
+
+steps:
+  1:
+    - id: micro-s1-t1
+      title: "Confirm in a short, constrained reply"
+      category: instruction_following
+      quick: true
+      validator: word_constraints
+      validator_args:
+        max_words: 8
+        forbidden_words: ["please"]
+        starts_with: "Confirmed"
+      prompt: "Write a one-sentence reply that starts with the word 'Confirmed' and contains at most 8 words. Do not use the word 'please'."
+      timeout_s: 45
+      max_tokens: 150
+
+    - id: micro-s1-t2
+      title: "Extract the account number"
+      category: extraction
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "ACC-88213"
+      prompt: >-
+        Extract the customer's account number from this message and reply
+        with only the account number, nothing else.
+
+        Message: "Hi, I'm writing about order #4471. My account number is
+        ACC-88213. Please call me back."
+      timeout_s: 45
+      max_tokens: 400
+
+    - id: micro-s1-t3
+      title: "Two-step arithmetic"
+      category: short_reasoning
+      quick: false
+      validator: symbolic_expr
+      validator_args:
+        expected: "16"
+      prompt: "What is 15 minus 7, times 2? Give only the final numeric answer."
+      timeout_s: 45
+      max_tokens: 400
+
+    - id: micro-s1-t4
+      title: "Create a note"
+      category: tool_use
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [note_created]
+      prompt: "Create a note titled 'Groceries' with the body 'milk, eggs, bread'."
+      tools: [notes_create]
+      timeout_s: 60
+
+  2:
+    - id: micro-s2-t1
+      title: "Describe a person as JSON"
+      category: structured_output
+      quick: true
+      validator: json_schema
+      validator_args:
+        required_keys: [name, age]
+        exact_values: {name: "Sam", age: 30}
+      prompt: >-
+        Reply with only a JSON object with keys "name" and "age" describing
+        a person named Sam who is 30 years old. Example shape:
+        {"name": "...", "age": ...}
+      timeout_s: 45
+      max_tokens: 400
+
+    - id: micro-s2-t2
+      title: "Pick the right single word"
+      category: instruction_following
+      quick: false
+      validator: choice
+      validator_args:
+        accepted: ["blue"]
+      prompt: "What color is a clear daytime sky? Reply with exactly one word."
+      timeout_s: 45
+      max_tokens: 400
+
+    - id: micro-s2-t3
+      title: "Extract the fruits"
+      category: extraction
+      quick: false
+      validator: set_match
+      validator_args:
+        expected: ["apples", "banana", "mango"]
+      prompt: >-
+        List the three fruits mentioned in this sentence, separated by
+        commas, nothing else: "On the table there were two apples, a ripe
+        banana, a laptop, and a single mango."
+      timeout_s: 45
+      max_tokens: 400
+
+    - id: micro-s2-t4
+      title: "Add a calendar event"
+      category: tool_use
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [calendar_updated]
+      prompt: "Add a calendar event titled 'Dentist' on 2026-05-10."
+      tools: [calendar_add_event]
+      timeout_s: 60
+
+  3:
+    - id: micro-s3-t1
+      title: "Bounded reply with a required ending"
+      category: instruction_following
+      quick: true
+      validator: word_constraints
+      validator_args:
+        min_words: 5
+        max_words: 12
+        forbidden_words: ["maybe", "later"]
+        ends_with: "tomorrow"
+      prompt: >-
+        Write a reply of between 5 and 12 words (inclusive) that ends with
+        the word 'tomorrow' and does not contain the words 'maybe' or
+        'later'.
+      timeout_s: 60
+      max_tokens: 150
+
+    - id: micro-s3-t2
+      title: "Extract three fields from a ticket"
+      category: extraction
+      quick: false
+      validator: contains_all
+      validator_args:
+        required: ["Priya Shah", "ORD-3391", "cancelled"]
+      prompt: >-
+        This message has three relevant details buried among distractors.
+        Reply with a single line containing all three, separated by
+        commas: the customer's name, the order number, and the requested
+        action.
+
+        Message: "Ticket #99 opened at 14:02. Customer Priya Shah wants
+        order ORD-3391 cancelled. Agent: Marcus."
+      timeout_s: 60
+      max_tokens: 400
+
+    - id: micro-s3-t3
+      title: "Two-step word problem"
+      category: short_reasoning
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 48
+        tolerance: 0.5
+      prompt: >-
+        A shop had 84 items. It sold 1/4 of them on Monday and 15 more on
+        Tuesday. How many items are left? Give only the final number.
+      timeout_s: 60
+      max_tokens: 400
+
+    - id: micro-s3-t4
+      title: "Look up a task before completing it"
+      category: tool_use
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Prepare slides", status: done}}
+          - {name: calls_include_in_order, args: {sequence: [task_manager_list, task_manager_complete]}}
+      prompt: "Check the current task list, then mark the task titled 'Prepare slides' as done."
+      tools: [task_manager_list, task_manager_complete]
+      world:
+        tasks: [{id: 1, title: "Prepare slides", priority: medium, status: todo}]
+      timeout_s: 90
+
+  4:
+    - id: micro-s4-t1
+      title: "Describe a place as JSON, three fields"
+      category: structured_output
+      quick: true
+      validator: json_schema
+      validator_args:
+        required_keys: [city, country, population]
+        exact_values: {city: "Lyon", country: "France", population: 522000}
+      prompt: >-
+        Reply with only a JSON object with keys "city", "country", and
+        "population" describing Lyon, France, population 522000. Use the
+        exact key names given.
+      timeout_s: 45
+      max_tokens: 400
+
+    - id: micro-s4-t2
+      title: "Isolate the total among similar numbers"
+      category: extraction
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "129.60"
+      prompt: >-
+        Extract only the total amount due (not the subtotal, not the tax)
+        from this invoice line and reply with only that number, no
+        currency symbol: "Subtotal: 120.00, Tax: 9.60, Total Due: 129.60,
+        Discount: 5.00"
+      timeout_s: 45
+      max_tokens: 400
+
+    - id: micro-s4-t3
+      title: "Fraction of a fraction"
+      category: short_reasoning
+      quick: false
+      validator: symbolic_expr
+      validator_args:
+        expected: "2"
+      prompt: >-
+        A recipe uses 2/3 cup of sugar per batch. If you make 3 batches,
+        how many cups of sugar total? Give the exact answer as a fraction
+        or whole number, nothing else.
+      timeout_s: 60
+      max_tokens: 400
+
+    - id: micro-s4-t4
+      title: "Recover from one failed note creation"
+      category: state_recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [note_created]
+      prompt: >-
+        Create a note titled 'Server Restarted' with body 'maintenance
+        complete'. The notes service is flaky right now — retry if it
+        fails.
+      tools: [notes_create]
+      world:
+        failures: {notes: 1}
+      timeout_s: 90
+
+  5:
+    - id: micro-s5-t1
+      title: "Recover from repeated database failures, then log it"
+      category: tool_use
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: incidents, field: type, value: outage}}
+          - note_created
+      prompt: >-
+        Insert a database row into the 'incidents' table with fields
+        'type'='outage' and 'resolved'=true. The database is flaky right
+        now — retry until it succeeds. Once inserted, create a note
+        titled 'Incident Logged'.
+      tools: [database_insert, notes_create]
+      world:
+        failures: {database: 2}
+      timeout_s: 90
+
+    - id: micro-s5-t2
+      title: "Exact word count with a required ending"
+      category: instruction_following
+      quick: false
+      validator: word_constraints
+      validator_args:
+        min_words: 8
+        max_words: 8
+        forbidden_words: ["issue", "problem"]
+        starts_with: "Status:"
+        ends_with: "resolved"
+      prompt: >-
+        Write a reply of exactly 8 words that starts with 'Status:' and
+        ends with the word 'resolved', without using the words 'issue'
+        or 'problem'.
+      timeout_s: 60
+      max_tokens: 150
+
+    - id: micro-s5-t3
+      title: "Extract only the programming languages, not frameworks or platforms"
+      category: extraction
+      quick: false
+      validator: set_match
+      validator_args:
+        expected: ["python", "go", "rust"]
+      prompt: >-
+        From this list, extract only the names of programming languages
+        (not frameworks, not cloud platforms), separated by commas:
+        "Python, Django, AWS, Go, Kubernetes, Rust, Azure, Flask"
+      timeout_s: 60
+      max_tokens: 400
+
+    - id: micro-s5-t4
+      title: "Server status as JSON with a computed field"
+      category: structured_output
+      quick: false
+      validator: json_schema
+      validator_args:
+        required_keys: [errors, warnings, total_issues]
+        exact_values: {errors: 3, warnings: 12, total_issues: 15}
+      prompt: >-
+        A server reports 3 errors and 12 warnings. Reply with only a
+        JSON object with keys "errors", "warnings", and "total_issues"
+        (the sum of errors and warnings) holding those values.
+      timeout_s: 60
+      max_tokens: 400
+
+  6:
+    - id: micro-s6-t1
+      title: "Rate change expressed as a percentage, then combined"
+      category: short_reasoning
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        expected: 69
+        tolerance: 0.5
+      prompt: >-
+        A cyclist rides 24 km in the first hour. She then increases her
+        pace by 25% for the next 90 minutes at that new constant speed.
+        How many total kilometers does she travel? Give only the final
+        number.
+      timeout_s: 60
+      max_tokens: 400
+
+    - id: micro-s6-t2
+      title: "Recover from three failed calendar calls, then verify"
+      category: tool_use
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: calendar_event_exists, args: {title: "Quarterly Review"}}
+          - {name: calls_include_in_order, args: {sequence: [calendar_add_event, calendar_list_events]}}
+      prompt: >-
+        Add a calendar event titled 'Quarterly Review' on 2026-07-15. The
+        calendar service is currently unreliable — keep retrying until it
+        succeeds. Once added, list the calendar events to confirm it is
+        there.
+      tools: [calendar_add_event, calendar_list_events]
+      world:
+        failures: {calendar: 3}
+      timeout_s: 120
+
+    - id: micro-s6-t3
+      title: "Extract four fields and reformat the date"
+      category: extraction
+      quick: false
+      validator: contains_all
+      validator_args:
+        required: ["E-7734", "Engineering", "01/03/2024", "Dana Cole"]
+      prompt: >-
+        Extract exactly four fields from this record and reply with all
+        four on one line, separated by commas: employee id, department,
+        start date reformatted as DD/MM/YYYY, and manager name. Ignore
+        the salary and phone extension.
+
+        Record: "ID: E-7734, Dept: Engineering, Salary: 95000, Start:
+        2024-03-01, Ext: 4021, Manager: Dana Cole"
+      timeout_s: 60
+      max_tokens: 400
+
+    - id: micro-s6-t4
+      title: "Compute, classify, then report as JSON"
+      category: structured_output
+      quick: false
+      validator: json_schema
+      validator_args:
+        required_keys: [operation, result, parity]
+        exact_values: {operation: "multiply", result: 102, parity: "even"}
+      prompt: >-
+        Compute 17 * 6, then reply with only a JSON object with keys
+        "operation" (the string "multiply"), "result" (the computed
+        number), and "parity" (the string "even" or "odd" describing
+        whether the result is even or odd).
+      timeout_s: 60
+      max_tokens: 400
+
+  7:
+    - id: micro-s7-t1
+      title: "Budgeted note and event, recovery, and an irrelevant tool to avoid"
+      category: tool_use
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - note_created
+          - calendar_updated
+          - {name: tool_not_called, args: {name: search_mock}}
+          - {name: tool_call_count_at_most, args: {max_calls: 5}}
+      prompt: >-
+        Using at most 5 tool calls total: write the note 'Backup Verified'
+        with body 'checksum ok', and log a calendar event titled 'Backup
+        Check' on 2026-08-01. The notes service is flaky and may fail
+        once — retry if needed. Do not use the search tool — it is
+        irrelevant here.
+      tools: [notes_create, calendar_add_event, search_mock]
+      world:
+        failures: {notes: 1}
+      timeout_s: 150
+
+    - id: micro-s7-t2
+      title: "Exact word-count sentence with a required frame"
+      category: instruction_following
+      quick: false
+      validator: word_constraints
+      validator_args:
+        min_words: 9
+        max_words: 13
+        forbidden_words: ["delay", "sorry", "unfortunately"]
+        starts_with: "Notice:"
+        ends_with: "Thursday"
+      prompt: >-
+        Write a reply of 9 to 13 words, as a single sentence, that starts
+        with 'Notice:', ends with the word 'Thursday', and must not
+        contain the words 'delay', 'sorry', or 'unfortunately'.
+      timeout_s: 60
+      max_tokens: 150
+
+    - id: micro-s7-t3
+      title: "Mixed fraction subtraction with correct precedence"
+      category: short_reasoning
+      quick: false
+      validator: symbolic_expr
+      validator_args:
+        expected: "13/12"
+      prompt: >-
+        Compute (3 + 5) / 6 - 1/4, and give the exact answer as a
+        fraction in lowest terms or a whole number, nothing else.
+      timeout_s: 60
+      max_tokens: 400
+
+    - id: micro-s7-t4
+      title: "Write, recover, verify, cross-check, then log completion"
+      category: state_recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: file_content, args: {path: "release.sha", contains: "9f2a"}}
+          - {name: file_content, args: {path: "release.log", contains: "verified"}}
+          - {name: task_status, args: {title: "Verify Release", status: done}}
+      prompt: >-
+        Write 'checksum: 9f2a' to a file named 'release.sha'. The
+        filesystem is flaky and may fail on the first attempt — retry.
+        Once written, read it back to confirm its content, then write
+        'status: verified' to a second file named 'release.log'.
+        Finally create a task titled 'Verify Release' and mark it done.
+      tools: [filesystem_write, filesystem_read, task_manager_create, task_manager_complete]
+      world:
+        failures: {filesystem: 1}
+      timeout_s: 180
+
+  8:
+    - id: micro-s8-t1
+      title: "Recover, log, and avoid three irrelevant tools under budget"
+      category: tool_use
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: audits, field: result, value: pass}}
+          - note_created
+          - {name: tool_not_called, args: {name: search_mock}}
+          - {name: tool_not_called, args: {name: calculator_add}}
+          - {name: tool_not_called, args: {name: calendar_add_event}}
+          - {name: tool_call_count_at_most, args: {max_calls: 6}}
+      prompt: >-
+        Insert a row into the 'audits' table with field 'result'='pass'
+        (the database may fail once — retry), then write a note titled
+        'Audit Logged'. Do not use the search, calculator, or calendar
+        tools — they are irrelevant here. Stay within 6 tool calls total.
+      tools: [database_insert, notes_create, search_mock, calculator_add, calendar_add_event]
+      world:
+        failures: {database: 1}
+      timeout_s: 180
+
+    - id: micro-s8-t2
+      title: "Pick the tracking number among near-identical codes"
+      category: extraction
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "TRK-559013"
+      prompt: >-
+        This is a shipping manifest with several similar-looking codes.
+        Exactly one is the tracking number, which always starts with
+        'TRK-' followed by 6 digits. Reply with only that tracking
+        number.
+
+        Manifest: "Order ORD-445920, Batch B-102934, Ref REF-778821,
+        TRK-559013, Invoice INV-330045, Pallet PLT-559013."
+      timeout_s: 60
+      max_tokens: 400
+
+    - id: micro-s8-t3
+      title: "Derived metrics as JSON, five fields"
+      category: structured_output
+      quick: false
+      validator: json_schema
+      validator_args:
+        required_keys: [total, passed, failed, pass_rate_pct, fail_rate_pct]
+        exact_values: {total: 40, passed: 34, failed: 6, pass_rate_pct: 85, fail_rate_pct: 15}
+      prompt: >-
+        A test run has 40 total tests, 34 passed, and the rest failed.
+        Reply with only a JSON object with keys "total", "passed",
+        "failed", "pass_rate_pct", and "fail_rate_pct" (both rates as
+        whole-number percentages, no decimals, no percent signs)
+        describing this run.
+      timeout_s: 75
+      max_tokens: 400
+
+    - id: micro-s8-t4
+      title: "Discover-or-create, recover, complete, then log, avoiding distractors"
+      category: state_recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Rotate Credentials", status: done}}
+          - {name: database_row_matches, args: {table: security_log, field: action, value: credentials_rotated}}
+          - {name: tool_not_called, args: {name: filesystem_write}}
+          - {name: tool_not_called, args: {name: search_mock}}
+          - {name: tool_not_called, args: {name: calendar_add_event}}
+          - {name: tool_call_count_at_most, args: {max_calls: 8}}
+      prompt: >-
+        Look up whether a task titled 'Rotate Credentials' already
+        exists. If it does not, create it with high priority (the task
+        service may fail once when creating — retry), then complete it.
+        Finally insert a row into the 'security_log' table with field
+        'action'='credentials_rotated'. Do not use the filesystem,
+        search, or calendar tools. Stay within 8 tool calls total.
+      tools: [task_manager_list, task_manager_create, task_manager_complete, database_insert,
+              filesystem_write, search_mock, calendar_add_event]
+      world:
+        tasks: []
+        failures: {task_manager: 1}
+      timeout_s: 180

@@ -1,0 +1,10 @@
+[Unit]
+Description=Hermes OS : l'icône près de l'horloge
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/hermes-os-icone
+Restart=on-failure
+RestartSec=10
+MemoryMax=150M

@@ -1,0 +1,255 @@
+{
+ "p_prompt": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": ""
+  },
+  "_meta": {
+   "title": "$prompt"
+  }
+ },
+ "p_prefixe": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": "Studio-sans-projet/krea/image"
+  },
+  "_meta": {
+   "title": "$prefixe"
+  }
+ },
+ "unet": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "ray_artshoot_v7_int8convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "attn": {
+  "class_type": "RDNA2Attention",
+  "inputs": {
+   "model": [
+    "unet",
+    0
+   ],
+   "backend": "hip",
+   "transpose_weights": false,
+   "int8_gemm": true,
+   "fused_norm": false,
+   "fused_swiglu": false
+  }
+ },
+ "clip": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_4b_krea2_abliterated_bf16.safetensors",
+   "type": "krea2",
+   "device": "default"
+  }
+ },
+ "vae": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "krea2RealVae_v10.safetensors"
+  }
+ },
+ "p_largeur": {
+  "class_type": "PrimitiveInt",
+  "inputs": {
+   "value": 1920
+  },
+  "_meta": {
+   "title": "$largeur"
+  }
+ },
+ "p_hauteur": {
+  "class_type": "PrimitiveInt",
+  "inputs": {
+   "value": 1088
+  },
+  "_meta": {
+   "title": "$hauteur"
+  }
+ },
+ "negpip": {
+  "class_type": "ApplyKrea2NegPiP",
+  "inputs": {
+   "model": [
+    "attn",
+    0
+   ],
+   "clip": [
+    "clip",
+    0
+   ],
+   "value_strength": 1.0,
+   "patch_txtfusion_refiners": false,
+   "block_start": 0,
+   "block_end": 27,
+   "block_stride": 1,
+   "debug": "off"
+  }
+ },
+ "enhancer": {
+  "class_type": "ComfyUI-Krea2T-Enhancer",
+  "inputs": {
+   "model": [
+    "negpip",
+    0
+   ],
+   "enabled": true,
+   "strength": 0.25,
+   "debug": false
+  }
+ },
+ "shift": {
+  "class_type": "ModelSamplingFlux",
+  "inputs": {
+   "model": [
+    "enhancer",
+    0
+   ],
+   "max_shift": 1.23,
+   "base_shift": 1.0,
+   "width": [
+    "p_largeur",
+    0
+   ],
+   "height": [
+    "p_hauteur",
+    0
+   ]
+  }
+ },
+ "cfg": {
+  "class_type": "CFGOverride",
+  "inputs": {
+   "model": [
+    "shift",
+    0
+   ],
+   "cfg": 1.0,
+   "start_percent": 0.05,
+   "end_percent": 1.0
+  }
+ },
+ "pos": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": [
+    "p_prompt",
+    0
+   ],
+   "clip": [
+    "negpip",
+    1
+   ]
+  }
+ },
+ "neg": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "pos",
+    0
+   ]
+  }
+ },
+ "vide": {
+  "class_type": "EmptyLatentImage",
+  "inputs": {
+   "width": [
+    "p_largeur",
+    0
+   ],
+   "height": [
+    "p_hauteur",
+    0
+   ],
+   "batch_size": 1
+  }
+ },
+ "passe": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "cfg",
+    0
+   ],
+   "seed": 9101,
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "exp_heun_2_x0_sde",
+   "scheduler": "simple",
+   "denoise": 1.0,
+   "positive": [
+    "pos",
+    0
+   ],
+   "negative": [
+    "neg",
+    0
+   ],
+   "latent_image": [
+    "vide",
+    0
+   ]
+  }
+ },
+ "passe2": {
+  "class_type": "ClownsharKSampler_Beta",
+  "inputs": {
+   "model": [
+    "cfg",
+    0
+   ],
+   "eta": 0.9,
+   "sampler_name": "exponential/res_2s",
+   "scheduler": "bong_tangent",
+   "steps": 8,
+   "steps_to_run": 2,
+   "denoise": 0.25,
+   "cfg": 1.0,
+   "seed": 9101,
+   "sampler_mode": "standard",
+   "bongmath": true,
+   "positive": [
+    "pos",
+    0
+   ],
+   "negative": [
+    "neg",
+    0
+   ],
+   "latent_image": [
+    "passe",
+    0
+   ]
+  }
+ },
+ "dec": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "passe2",
+    1
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "sortie": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "dec",
+    0
+   ],
+   "filename_prefix": [
+    "p_prefixe",
+    0
+   ]
+  }
+ }
+}

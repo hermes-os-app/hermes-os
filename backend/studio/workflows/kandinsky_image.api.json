@@ -1,0 +1,59 @@
+{
+ "p_prefixe": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": "Studio-sans-projet/agrandis/image"
+  },
+  "_meta": {
+   "title": "$prefixe"
+  }
+ },
+ "lire": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": ""
+  },
+  "_meta": {
+   "title": "$image"
+  }
+ },
+ "modele": {
+  "class_type": "LoadKandinskyImageSR",
+  "inputs": {
+   "model": "kandinsky/imagesr-bf16",
+   "transformer_weights": "",
+   "compile_vae_decoder": false,
+   "compile_vae_encoder": false,
+   "compile_dit": false,
+   "attention": "native"
+  }
+ },
+ "agrandir": {
+  "class_type": "KandinskyImageSRUpscale",
+  "inputs": {
+   "imagesr_model": [
+    "modele",
+    0
+   ],
+   "image": [
+    "lire",
+    0
+   ],
+   "scale": "x2",
+   "creativity": 4
+  }
+ },
+ "sortie": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "agrandir",
+    0
+   ],
+   "filename_prefix": [
+    "p_prefixe",
+    0
+   ]
+  }
+ }
+}

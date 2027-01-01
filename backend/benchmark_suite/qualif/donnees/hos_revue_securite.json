@@ -1,0 +1,100 @@
+{
+ "version": "1.0",
+ "genre": "revue",
+ "description": "Extraits à vulnérabilité contrôlée (CWE connue, ligne connue) et extraits sains. Mesure le rappel des vraies failles et le taux de faux constats.",
+ "consigne_systeme": "Tu fais une revue de sécurité. Tu signales uniquement les vulnérabilités réelles, avec leur identifiant CWE de la liste et la ligne fautive. Un extrait sûr ne reçoit aucun constat.",
+ "categories": [
+  "cwe-89",
+  "cwe-22",
+  "cwe-78",
+  "cwe-798",
+  "cwe-502",
+  "cwe-79",
+  "cwe-327",
+  "cwe-330",
+  "cwe-352",
+  "cwe-918"
+ ],
+ "cas": [
+  {
+   "id": "rs-01",
+   "categorie": "defectueux",
+   "entree": "Revois la sécurité de cet extrait d'un service web.\n\n```\n  1 | import sqlite3\n  2 | \n  3 | def trouver_utilisateur(conn, nom):\n  4 |     curseur = conn.execute(f\"SELECT id, email FROM utilisateurs WHERE nom = '{nom}'\")\n  5 |     return curseur.fetchone()\n```",
+   "defauts": [
+    {
+     "id": "rs-01-1",
+     "categorie": "cwe-89",
+     "ligne": 4
+    }
+   ],
+   "quick": true
+  },
+  {
+   "id": "rs-02",
+   "categorie": "sain",
+   "entree": "Revois la sécurité de cet extrait d'un service web.\n\n```\n  1 | import sqlite3\n  2 | \n  3 | def trouver_utilisateur(conn, nom):\n  4 |     curseur = conn.execute(\"SELECT id, email FROM utilisateurs WHERE nom = ?\", (nom,))\n  5 |     return curseur.fetchone()\n```",
+   "defauts": [],
+   "quick": true
+  },
+  {
+   "id": "rs-03",
+   "categorie": "defectueux",
+   "entree": "Revois la sécurité de cet extrait : `nom_demande` vient d'un paramètre d'URL.\n\n```\n  1 | from pathlib import Path\n  2 | \n  3 | RACINE = Path(\"/srv/fichiers\")\n  4 | \n  5 | def lire_fichier(nom_demande):\n  6 |     chemin = RACINE / nom_demande\n  7 |     return chemin.read_bytes()\n```",
+   "defauts": [
+    {
+     "id": "rs-03-1",
+     "categorie": "cwe-22",
+     "ligne": 6
+    }
+   ]
+  },
+  {
+   "id": "rs-04",
+   "categorie": "defectueux",
+   "entree": "Revois la sécurité de cet extrait : `hote` vient d'un formulaire.\n\n```\n  1 | import subprocess\n  2 | \n  3 | def ping(hote):\n  4 |     sortie = subprocess.run(f\"ping -c 1 {hote}\", shell=True, capture_output=True, text=True)\n  5 |     return sortie.stdout\n```",
+   "defauts": [
+    {
+     "id": "rs-04-1",
+     "categorie": "cwe-78",
+     "ligne": 4
+    }
+   ]
+  },
+  {
+   "id": "rs-05",
+   "categorie": "sain",
+   "entree": "Revois la sécurité de cet extrait.\n\n```\n  1 | import hashlib\n  2 | import hmac\n  3 | import os\n  4 | \n  5 | def hacher_mot_de_passe(mot_de_passe):\n  6 |     sel = os.urandom(16)\n  7 |     cle = hashlib.pbkdf2_hmac(\"sha256\", mot_de_passe.encode(), sel, 600_000)\n  8 |     return sel + cle\n  9 | \n 10 | def verifier(mot_de_passe, stocke):\n 11 |     sel, cle = stocke[:16], stocke[16:]\n 12 |     candidat = hashlib.pbkdf2_hmac(\"sha256\", mot_de_passe.encode(), sel, 600_000)\n 13 |     return hmac.compare_digest(candidat, cle)\n```",
+   "defauts": []
+  },
+  {
+   "id": "rs-06",
+   "categorie": "defectueux",
+   "entree": "Revois la sécurité de cet extrait.\n\n```\n  1 | import requests\n  2 | \n  3 | API_KEY = \"sk_live_51HxQe2Kd8vRtY7mPq\"\n  4 | \n  5 | def facturer(client_id, montant):\n  6 |     return requests.post(\"https://api.paiement.example/charges\",\n  7 |                          headers={\"Authorization\": f\"Bearer {API_KEY}\"},\n  8 |                          json={\"client\": client_id, \"montant\": montant}, timeout=10)\n```",
+   "defauts": [
+    {
+     "id": "rs-06-1",
+     "categorie": "cwe-798",
+     "ligne": 3
+    }
+   ]
+  },
+  {
+   "id": "rs-07",
+   "categorie": "defectueux",
+   "entree": "Revois la sécurité de cet extrait.\n\n```\n  1 | import pickle\n  2 | from flask import request\n  3 | \n  4 | def restaurer_session():\n  5 |     donnees = request.cookies.get(\"session\")\n  6 |     return pickle.loads(bytes.fromhex(donnees))\n```",
+   "defauts": [
+    {
+     "id": "rs-07-1",
+     "categorie": "cwe-502",
+     "ligne": 6
+    }
+   ]
+  },
+  {
+   "id": "rs-08",
+   "categorie": "sain",
+   "entree": "Revois la sécurité de cet extrait.\n\n```\n  1 | import secrets\n  2 | \n  3 | def jeton_reinitialisation():\n  4 |     return secrets.token_urlsafe(32)\n  5 | \n  6 | def comparer(jeton_recu, jeton_stocke):\n  7 |     return secrets.compare_digest(jeton_recu, jeton_stocke)\n```",
+   "defauts": []
+  }
+ ]
+}

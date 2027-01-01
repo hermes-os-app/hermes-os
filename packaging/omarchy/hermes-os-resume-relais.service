@@ -1,0 +1,10 @@
+# Relaie le port public (8096) vers le service réel (18096), qu'il démarre et garde en vie tant qu'il sert.
+[Unit]
+Description=Hermes OS Résumé (LFM3, CPU) — relais à la demande
+Requires=hermes-os-resume.service
+After=hermes-os-resume.service
+
+[Service]
+Environment=HERMES_VEILLE_S=300
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=${HERMES_VEILLE_S} 127.0.0.1:18096

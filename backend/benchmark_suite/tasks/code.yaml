@@ -1,0 +1,1190 @@
+# CODE battery — Hermes Benchmark Suite reference battery.
+#
+# Real, executed measurement of code-writing competence (HOS-106's own
+# lesson: a test that runs is a fact, a transcript that "looks right" is
+# not). Every task asks for one or more Python functions/classes in a
+# single fenced ```python block; validators.code_tests extracts that block
+# (backend.model_intelligence.code_bench.extract_code) and runs it against
+# hidden assertions in sandbox.py's real, isolated sandbox — never the
+# examples shown in the prompt alone, so a model that only special-cases
+# the shown example scores partial credit, not full credit.
+#
+# Difficulty rises through structure, never prompt length: S1-2 single
+# functions with a couple of edge cases, S3-4 more branches and named
+# edge cases the prompt doesn't show as literal tests, S5-6 two or three
+# cooperating functions/classes (this battery's stand-in for
+# multi-file/mini-repository modification, since the sandbox runs one
+# script), S7-8 original, bespoke problems designed for this battery
+# specifically (no verbatim well-known benchmark question).
+#
+# Categories covered across the 32 tasks: generation (implement from a
+# spec), debugging (fix a broken function shown in the prompt), tests
+# (behavioral requirements named in prose, not shown as test code),
+# refactor (behavioral equivalence on ugly-but-working code), and
+# multi_function (S5+, several cooperating pieces that must work together).
+#
+# Every hidden-test `tests:` string is one independent Python statement per
+# line — sandbox.run_code_tests execs each line separately against a
+# shared globals() dict (so a `foo = Setup()` line's `foo` is visible to
+# later lines), which is why "must raise" checks below use
+# `unittest.TestCase().assertRaises(...)` as a single self-contained
+# statement rather than a multi-line try/except block (a real try/except
+# cannot be split across independently-exec'd lines).
+
+steps:
+  1:
+    - id: code-s1-t1
+      title: "Sum of digits"
+      category: generation
+      quick: true
+      validator: code_tests
+      prompt: |
+        Write a Python function `sum_digits(n: int) -> int` that returns the
+        sum of the decimal digits of a non-negative integer `n`. For example,
+        `sum_digits(123)` is `6`. Handle `n = 0` correctly (it should return
+        `0`).
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert sum_digits(123) == 6
+          assert sum_digits(0) == 0
+          assert sum_digits(9) == 9
+          assert sum_digits(1000) == 1
+          assert sum_digits(999999) == 54
+      timeout_s: 60
+      max_tokens: 512
+
+    - id: code-s1-t2
+      title: "Fix the factorial function"
+      category: debugging
+      quick: false
+      validator: code_tests
+      prompt: |
+        The function below is meant to compute the factorial of a
+        non-negative integer, but it has a bug:
+
+        ```python
+        def factorial(n):
+            result = 0
+            for i in range(1, n):
+                result *= i
+            return result
+        ```
+
+        Fix the bug and respond with a single fenced ```python code block
+        containing the complete, corrected `factorial(n: int) -> int`,
+        valid for `n >= 0`, with `factorial(0) == 1`.
+      validator_args:
+        tests: |
+          assert factorial(0) == 1
+          assert factorial(1) == 1
+          assert factorial(5) == 120
+          assert factorial(6) == 720
+          assert factorial(10) == 3628800
+      timeout_s: 60
+      max_tokens: 512
+
+    - id: code-s1-t3
+      title: "Unique characters"
+      category: tests
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `is_unique_chars(s: str) -> bool` that
+        returns `True` if every character in `s` appears at most once.
+        Comparison is case-sensitive (so `'a'` and `'A'` are different
+        characters). The empty string counts as having all-unique
+        characters.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert is_unique_chars("") is True
+          assert is_unique_chars("abcdef") is True
+          assert is_unique_chars("aA") is True
+          assert is_unique_chars("aa") is False
+          assert is_unique_chars("abca") is False
+          assert is_unique_chars(" ab ba") is False
+      timeout_s: 60
+      max_tokens: 512
+
+    - id: code-s1-t4
+      title: "Count vowels"
+      category: generation
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `count_vowels(s: str) -> int` that returns
+        the number of vowels (`a`, `e`, `i`, `o`, `u`), counted
+        case-insensitively, in the string `s`. Non-letter characters are
+        ignored.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert count_vowels("Hello World") == 3
+          assert count_vowels("") == 0
+          assert count_vowels("AEIOUaeiou") == 10
+          assert count_vowels("xyz123") == 0
+          assert count_vowels("Umbrella") == 3
+      timeout_s: 60
+      max_tokens: 512
+
+  2:
+    - id: code-s2-t1
+      title: "Flatten one level"
+      category: generation
+      quick: true
+      validator: code_tests
+      prompt: |
+        Write a Python function `flatten_shallow(nested: list) -> list`
+        that takes a list containing a mix of plain values and lists
+        (exactly one level of nesting deep) and returns a single flat list
+        with all values in their original order. Non-list elements are
+        kept as-is; list elements are expanded in place.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert flatten_shallow([1, [2, 3], 4]) == [1, 2, 3, 4]
+          assert flatten_shallow([]) == []
+          assert flatten_shallow([[1, 2], [3, 4]]) == [1, 2, 3, 4]
+          assert flatten_shallow([1, 2, 3]) == [1, 2, 3]
+          assert flatten_shallow([[], 1, []]) == [1]
+      timeout_s: 60
+      max_tokens: 512
+
+    - id: code-s2-t2
+      title: "Fix find_max"
+      category: debugging
+      quick: false
+      validator: code_tests
+      prompt: |
+        The function below is meant to return the largest number in a
+        non-empty list, but it has a bug:
+
+        ```python
+        def find_max(nums):
+            max_val = 0
+            for n in nums:
+                if n > max_val:
+                    max_val = n
+            return max_val
+        ```
+
+        Fix the bug (it fails whenever every number in the list is
+        negative) and respond with a single fenced ```python code block
+        containing the complete, corrected `find_max(nums: list[int]) ->
+        int`. You may assume `nums` is never empty.
+      validator_args:
+        tests: |
+          assert find_max([1, 5, 3]) == 5
+          assert find_max([-5, -1, -10]) == -1
+          assert find_max([42]) == 42
+          assert find_max([-3, -3, -3]) == -3
+          assert find_max([0, -1, 5, 5]) == 5
+      timeout_s: 60
+      max_tokens: 512
+
+    - id: code-s2-t3
+      title: "Balanced brackets"
+      category: tests
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `is_balanced_parens(s: str) -> bool` that
+        checks whether the brackets in `s` are balanced and correctly
+        nested. Three bracket types count: `()`, `[]`, `{}`. Any other
+        character is ignored. The empty string is balanced.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert is_balanced_parens("") is True
+          assert is_balanced_parens("(a[b]{c})") is True
+          assert is_balanced_parens("([)]") is False
+          assert is_balanced_parens("(()") is False
+          assert is_balanced_parens("{[()()]}") is True
+          assert is_balanced_parens(")(") is False
+      timeout_s: 60
+      max_tokens: 512
+
+    - id: code-s2-t4
+      title: "Refactor average of positives"
+      category: refactor
+      quick: false
+      validator: code_tests
+      prompt: |
+        The function below works correctly but is written in an ugly,
+        unidiomatic style:
+
+        ```python
+        def avg_pos(lst):
+            i = 0
+            total = 0
+            count = 0
+            while i < len(lst):
+                if lst[i] > 0:
+                    total = total + lst[i]
+                    count = count + 1
+                i = i + 1
+            if count == 0:
+                return 0.0
+            else:
+                return total / count
+        ```
+
+        Refactor it into cleaner, more idiomatic Python while preserving
+        its exact behavior: same function name `avg_pos`, same signature,
+        same return value (including `0.0` when there are no positive
+        numbers). Respond with a single fenced ```python code block
+        containing only the refactored function.
+      validator_args:
+        tests: |
+          assert avg_pos([1, 2, 3]) == 2.0
+          assert avg_pos([-1, -2, -3]) == 0.0
+          assert avg_pos([]) == 0.0
+          assert avg_pos([-5, 10, -3, 20]) == 15.0
+          assert avg_pos([0, 0, 0]) == 0.0
+      timeout_s: 60
+      max_tokens: 1400
+
+  3:
+    - id: code-s3-t1
+      title: "Chunk a list"
+      category: generation
+      quick: true
+      validator: code_tests
+      prompt: |
+        Write a Python function `chunked(lst: list, size: int) ->
+        list[list]` that splits `lst` into consecutive chunks of length
+        `size`, in order; the last chunk may be shorter if `len(lst)`
+        isn't a multiple of `size`. Raise `ValueError` if `size <= 0`.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert chunked([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]
+          assert chunked([], 3) == []
+          assert chunked([1, 2, 3], 5) == [[1, 2, 3]]
+          assert chunked([1, 2, 3, 4], 1) == [[1], [2], [3], [4]]
+          import unittest; unittest.TestCase().assertRaises(ValueError, chunked, [1, 2], 0)
+      timeout_s: 75
+      max_tokens: 640
+
+    - id: code-s3-t2
+      title: "Fix dedupe (order-preserving)"
+      category: debugging
+      quick: false
+      validator: code_tests
+      prompt: |
+        The function below is meant to remove duplicates from a list while
+        preserving the order of first occurrence, but it has a bug:
+
+        ```python
+        def dedupe(items):
+            return list(set(items))
+        ```
+
+        Fix it (using `set()` this way loses the original order) and
+        respond with a single fenced ```python code block containing the
+        complete, corrected `dedupe(items: list) -> list`. Items are
+        always hashable.
+      validator_args:
+        tests: |
+          assert dedupe([1, 2, 2, 3, 1, 4]) == [1, 2, 3, 4]
+          assert dedupe([]) == []
+          assert dedupe(["b", "a", "b", "c", "a"]) == ["b", "a", "c"]
+          assert dedupe([1, 1, 1]) == [1]
+          assert dedupe([3, 2, 1]) == [3, 2, 1]
+      timeout_s: 75
+      max_tokens: 640
+
+    - id: code-s3-t3
+      title: "Most common word"
+      category: tests
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `most_common_word(text: str) -> str` that
+        returns the most frequently occurring word in `text`. Words are
+        separated by whitespace, comparison is case-insensitive (return
+        the lowercase form), and the punctuation characters `.`, `,`, `!`,
+        `?` attached to a word should be stripped before counting. If
+        several words tie for the highest count, return the alphabetically
+        first one. Assume `text` always contains at least one word.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert most_common_word("The cat sat on the mat. The cat ran.") == "the"
+          assert most_common_word("a b c") == "a"
+          assert most_common_word("dog cat dog cat bird") == "cat"
+          assert most_common_word("Hello, hello, HELLO!") == "hello"
+          assert most_common_word("z z y y x") == "y"
+      timeout_s: 75
+      max_tokens: 1600
+
+    - id: code-s3-t4
+      title: "Run-length encode"
+      category: generation
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `run_length_encode(s: str) -> str` that
+        compresses consecutive repeated characters: each run becomes the
+        character followed by its count, e.g. `"aaabcc"` becomes
+        `"a3b1c2"`. An empty string encodes to an empty string. Single
+        characters still get a count of `1`.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert run_length_encode("aaabcc") == "a3b1c2"
+          assert run_length_encode("") == ""
+          assert run_length_encode("abc") == "a1b1c1"
+          assert run_length_encode("aaaa") == "a4"
+          assert run_length_encode("aabbaa") == "a2b2a2"
+      timeout_s: 75
+      max_tokens: 640
+
+  4:
+    - id: code-s4-t1
+      title: "Fix is_prime"
+      category: debugging
+      quick: true
+      validator: code_tests
+      prompt: |
+        The function below is meant to check whether an integer is prime,
+        but it has a bug:
+
+        ```python
+        def is_prime(n):
+            if n < 2:
+                return True
+            for i in range(2, n):
+                if n % i == 0:
+                    return False
+            return True
+        ```
+
+        Fix the bug (numbers below 2 are not prime) and respond with a
+        single fenced ```python code block containing the complete,
+        corrected `is_prime(n: int) -> bool`.
+      validator_args:
+        tests: |
+          assert is_prime(0) is False
+          assert is_prime(1) is False
+          assert is_prime(2) is True
+          assert is_prime(17) is True
+          assert is_prime(18) is False
+          assert is_prime(97) is True
+      timeout_s: 75
+      max_tokens: 640
+
+    - id: code-s4-t2
+      title: "Group anagrams"
+      category: tests
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `group_anagrams(words: list[str]) ->
+        list[list[str]]` that groups words that are anagrams of each other
+        (case-insensitive: `"Listen"` and `"Silent"` are anagrams). Within
+        each group, sort the words alphabetically as they originally
+        appeared (case preserved). Sort the groups themselves by their
+        first word, compared case-insensitively. Return an empty list for
+        an empty input.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert group_anagrams([]) == []
+          assert group_anagrams(["eat", "tea", "tan", "ate", "nat", "bat"]) == [["ate", "eat", "tea"], ["bat"], ["nat", "tan"]]
+          assert group_anagrams(["Listen", "Silent", "hello"]) == [["hello"], ["Listen", "Silent"]]
+          assert group_anagrams(["a"]) == [["a"]]
+          assert group_anagrams(["ab", "ba", "abc"]) == [["ab", "ba"], ["abc"]]
+      timeout_s: 140
+      max_tokens: 1800
+
+    - id: code-s4-t3
+      title: "Refactor matrix transpose"
+      category: refactor
+      quick: false
+      validator: code_tests
+      prompt: |
+        The function below works correctly but is written in an ugly,
+        unidiomatic style:
+
+        ```python
+        def transpose(m):
+            rows = len(m)
+            cols = len(m[0]) if rows > 0 else 0
+            result = []
+            for j in range(cols):
+                new_row = []
+                k = 0
+                while k < rows:
+                    new_row.append(m[k][j])
+                    k = k + 1
+                result.append(new_row)
+            return result
+        ```
+
+        Refactor it into cleaner, more idiomatic Python (e.g. using
+        `zip`), preserving its exact behavior for rectangular matrices,
+        including an empty matrix `[]` returning `[]`. Respond with a
+        single fenced ```python code block containing only the refactored
+        function, named `transpose`.
+      validator_args:
+        tests: |
+          assert transpose([[1, 2, 3], [4, 5, 6]]) == [[1, 4], [2, 5], [3, 6]]
+          assert transpose([]) == []
+          assert transpose([[1]]) == [[1]]
+          assert transpose([[1, 2], [3, 4], [5, 6]]) == [[1, 3, 5], [2, 4, 6]]
+          assert transpose([[1, 2, 3]]) == [[1], [2], [3]]
+      timeout_s: 75
+      max_tokens: 640
+
+    - id: code-s4-t4
+      title: "Caesar cipher"
+      category: generation
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `caesar_cipher(text: str, shift: int) ->
+        str` implementing a Caesar cipher: each letter is shifted by
+        `shift` positions in the alphabet, wrapping around (`'z'` shifted
+        by `1` becomes `'a'`), preserving the original case, and leaving
+        non-letter characters (spaces, digits, punctuation) unchanged.
+        `shift` can be negative or larger than `26`.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert caesar_cipher("abc", 1) == "bcd"
+          assert caesar_cipher("xyz", 3) == "abc"
+          assert caesar_cipher("Hello, World!", 5) == "Mjqqt, Btwqi!"
+          assert caesar_cipher("abc", -1) == "zab"
+          assert caesar_cipher("abc", 27) == "bcd"
+          assert caesar_cipher("ABC", 2) == "CDE"
+      timeout_s: 75
+      max_tokens: 640
+
+  5:
+    - id: code-s5-t1
+      title: "Graph connected components"
+      category: multi_function
+      quick: true
+      validator: code_tests
+      prompt: |
+        This task simulates working across multiple cooperating pieces of
+        code (a stand-in for a multi-file change): implement a class
+        together with a function that uses it.
+
+        1. A class `Graph` with `add_edge(u, v)` adding an undirected edge
+           between nodes `u` and `v` (string node names; calling
+           `add_edge` also registers both nodes even if they have no other
+           edges), and a method `connected_components() -> list[list[str]]`
+           returning the graph's connected components. Each component's
+           node list must be sorted alphabetically, and the list of
+           components must itself be sorted by each component's first
+           (smallest) node.
+        2. A function `largest_component(graph: Graph) -> list[str]` that
+           returns the largest connected component, using
+           `Graph.connected_components()`. If several components tie for
+           largest, return the one that comes first in that sorted list
+           of components.
+
+        Respond with a single fenced ```python code block containing both
+        the `Graph` class and the `largest_component` function.
+      validator_args:
+        tests: |
+          g = Graph(); g.add_edge("a", "b"); g.add_edge("b", "c"); g.add_edge("x", "y")
+          assert g.connected_components() == [["a", "b", "c"], ["x", "y"]]
+          g2 = Graph(); g2.add_edge("m", "n")
+          assert g2.connected_components() == [["m", "n"]]
+          assert largest_component(g) == ["a", "b", "c"]
+          g3 = Graph(); g3.add_edge("p", "q"); g3.add_edge("r", "s")
+          assert largest_component(g3) == ["p", "q"]
+          g4 = Graph(); g4.add_edge("z", "a")
+          assert g4.connected_components() == [["a", "z"]]
+          g5 = Graph(); g5.add_edge("m", "m")
+          assert g5.connected_components() == [["m"]]
+          g6 = Graph(); g6.add_edge("c", "d"); g6.add_edge("a", "b")
+          assert g6.connected_components() == [["a", "b"], ["c", "d"]]
+          assert largest_component(g6) == ["a", "b"]
+          g7 = Graph(); g7.add_edge("z", "z"); g7.add_edge("a", "a")
+          assert g7.connected_components() == [["a"], ["z"]]
+          assert largest_component(g7) == ["a"]
+          g8 = Graph()
+          for i in range(500): g8.add_edge("hub", f"leaf{i}")
+          assert len(g8.connected_components()) == 1
+          assert len(g8.connected_components()[0]) == 501
+          g9 = Graph()
+          for pair in [("m", "n"), ("k", "l"), ("e", "f")]: g9.add_edge(*pair)
+          assert g9.connected_components() == [["e", "f"], ["k", "l"], ["m", "n"]]
+          assert largest_component(g9) == ["e", "f"]
+          g10 = Graph()
+          assert g10.connected_components() == []
+          assert largest_component(g10) == []
+      timeout_s: 90
+      max_tokens: 2200
+
+    - id: code-s5-t2
+      title: "Fix binary search"
+      category: debugging
+      quick: false
+      validator: code_tests
+      prompt: |
+        The function below is meant to binary-search a sorted list, but it
+        has a bug that can make it loop forever:
+
+        ```python
+        def binary_search(nums, target):
+            low, high = 0, len(nums)
+            while low < high:
+                mid = (low + high) // 2
+                if nums[mid] == target:
+                    return mid
+                elif nums[mid] < target:
+                    low = mid
+                else:
+                    high = mid
+            return -1
+        ```
+
+        Fix the bug and respond with a single fenced ```python code block
+        containing the complete, corrected `binary_search(nums: list[int],
+        target: int) -> int`, returning the index of `target` in the
+        sorted list `nums`, or `-1` if it isn't present, and never looping
+        forever.
+      validator_args:
+        tests: |
+          assert binary_search([1, 3, 5, 7, 9], 7) == 3
+          assert binary_search([1, 3, 5, 7, 9], 1) == 0
+          assert binary_search([1, 3, 5, 7, 9], 9) == 4
+          assert binary_search([1, 3, 5, 7, 9], 4) == -1
+          assert binary_search([], 5) == -1
+          assert binary_search([2], 2) == 0
+          assert binary_search([2], 3) == -1
+          assert binary_search([-10, -5, 0, 5, 10], -5) == 1
+          assert binary_search([-10, -5, 0, 5, 10], 100) == -1
+          assert binary_search(list(range(0, 20000, 2)), 9998) == 4999
+          assert binary_search([1, 2, 2, 2, 3], 2) in (1, 2, 3)
+          assert binary_search(list(range(1000000)), 999999) == 999999
+          assert binary_search(list(range(1000000)), 0) == 0
+          _big = [1] * 500000 + [2]
+          assert _big[binary_search(_big, 2)] == 2
+      timeout_s: 90
+      max_tokens: 700
+
+    - id: code-s5-t3
+      title: "Maximum non-overlapping meetings"
+      category: tests
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `max_meetings(intervals: list[tuple[int,
+        int]]) -> int` that returns the maximum number of meetings a
+        single person can attend without overlap, given a list of
+        `(start, end)` meeting times. A meeting that ends exactly when
+        another begins is NOT considered overlapping (e.g. `(1, 3)` and
+        `(3, 5)` can both be attended). Meetings are given in no
+        particular order.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert max_meetings([(1, 3), (2, 4), (3, 5)]) == 2
+          assert max_meetings([]) == 0
+          assert max_meetings([(1, 10), (2, 3), (3, 4), (4, 5)]) == 3
+          assert max_meetings([(1, 2), (2, 3), (3, 4), (4, 5)]) == 4
+          assert max_meetings([(5, 6), (1, 2)]) == 2
+          assert max_meetings([(1, 2), (2, 3), (1, 3), (3, 4)]) == 3
+          assert max_meetings([(0, 5), (0, 1), (0, 2), (0, 3)]) == 1
+          assert max_meetings([(1, 1), (1, 1), (2, 2)]) == 3
+      timeout_s: 90
+      max_tokens: 700
+
+    - id: code-s5-t4
+      title: "Refactor word frequencies"
+      category: refactor
+      quick: false
+      validator: code_tests
+      prompt: |
+        The function below works correctly but is written in an ugly,
+        inefficient style:
+
+        ```python
+        def word_freq(text):
+            words = text.split()
+            freq = {}
+            for i in range(len(words)):
+                w = words[i].lower()
+                found = False
+                for key in freq:
+                    if key == w:
+                        freq[key] = freq[key] + 1
+                        found = True
+                        break
+                if not found:
+                    freq[w] = 1
+            return freq
+        ```
+
+        Refactor it into cleaner, idiomatic Python (e.g. using
+        `collections.Counter` or a dict with `.get`), preserving its exact
+        behavior: keys are lowercased words, values are their counts. The
+        original's bug is not just style: scanning every existing key on
+        every word makes it slow on text with many distinct words. Your
+        refactor will be tested on input with tens of thousands of distinct
+        words, so it must do real O(1) amortized lookups per word (a plain
+        dict or `Counter`), not merely a shorter-looking wrapper around the
+        same linear key scan.
+        Respond with a single fenced ```python code block containing only
+        the refactored function, named `word_freq`.
+      validator_args:
+        tests: |
+          assert word_freq("the cat the dog") == {"the": 2, "cat": 1, "dog": 1}
+          assert word_freq("") == {}
+          assert word_freq("A a A") == {"a": 3}
+          assert word_freq("one") == {"one": 1}
+          assert word_freq("Cat cat CAT dog") == {"cat": 3, "dog": 1}
+          assert word_freq("a\tb\n\na") == {"a": 2, "b": 1}
+          assert len(word_freq(" ".join(f"word{i}" for i in range(60000)))) == 60000
+        timeout_s: 15
+      timeout_s: 150
+      max_tokens: 700
+
+  6:
+    - id: code-s6-t1
+      title: "Inventory tracker"
+      category: multi_function
+      quick: true
+      validator: code_tests
+      prompt: |
+        Implement a class `Inventory` with:
+
+        - `add_item(name: str, qty: int, price: float)`: adds `qty` units
+          of `name` at `price` per unit (if `name` already exists, add to
+          its quantity and overwrite its price with the new one).
+        - `remove_item(name: str, qty: int)`: removes `qty` units of
+          `name`; raises `ValueError` if `name` doesn't exist or if `qty`
+          is greater than the current stock (in which case nothing
+          changes).
+        - `total_value() -> float`: returns the sum of `quantity * price`
+          across all items currently in stock.
+
+        Also write a function `restock_low(inventory: Inventory,
+        threshold: int) -> list[str]` that returns, sorted alphabetically,
+        the names of all items whose current quantity is strictly below
+        `threshold`, reading `inventory`'s own state directly (do not keep
+        a separate copy of the quantities).
+
+        Respond with a single fenced ```python code block containing both
+        the `Inventory` class and the `restock_low` function.
+      validator_args:
+        tests: |
+          inv = Inventory(); inv.add_item("widget", 10, 2.5); inv.add_item("gadget", 3, 5.0)
+          assert inv.total_value() == 40.0
+          inv.remove_item("widget", 4)
+          assert inv.total_value() == 30.0
+          assert restock_low(inv, 5) == ["gadget"]
+          inv.add_item("widget", 0, 3.0)
+          assert inv.total_value() == 33.0
+          import unittest; unittest.TestCase().assertRaises(ValueError, inv.remove_item, "gizmo", 1)
+          import unittest; unittest.TestCase().assertRaises(ValueError, inv.remove_item, "gadget", 100)
+          assert inv.total_value() == 33.0
+          assert restock_low(inv, 10) == ["gadget", "widget"]
+          inv.add_item("giz", 0, 2.0)
+          assert restock_low(inv, 1) == ["giz"]
+          inv.remove_item("giz", 0)
+          assert restock_low(inv, 1) == ["giz"]
+      timeout_s: 170
+      max_tokens: 2200
+
+    - id: code-s6-t2
+      title: "Fix merge of sorted lists"
+      category: debugging
+      quick: false
+      validator: code_tests
+      prompt: |
+        The function below is meant to merge two already-sorted lists into
+        one sorted list, but it has a bug:
+
+        ```python
+        def merge_sorted(a, b):
+            result = []
+            i = j = 0
+            while i < len(a) and j < len(b):
+                if a[i] <= b[j]:
+                    result.append(a[i])
+                    i += 1
+                else:
+                    result.append(b[j])
+                    j += 1
+            return result
+        ```
+
+        Fix the bug (it never appends the leftover elements once one list
+        runs out) and respond with a single fenced ```python code block
+        containing the complete, corrected `merge_sorted(a: list[int], b:
+        list[int]) -> list[int]`. On ties, keep taking from `a` first, as
+        the code above already does.
+      validator_args:
+        tests: |
+          assert merge_sorted([1, 3, 5], [2, 4, 6]) == [1, 2, 3, 4, 5, 6]
+          assert merge_sorted([], [1, 2, 3]) == [1, 2, 3]
+          assert merge_sorted([1, 2, 3], []) == [1, 2, 3]
+          assert merge_sorted([], []) == []
+          assert merge_sorted([1, 1, 2], [1, 3]) == [1, 1, 1, 2, 3]
+          assert merge_sorted([5], [1, 2, 3]) == [1, 2, 3, 5]
+          assert merge_sorted([-3, -3, -1], [-3, 0, 0]) == [-3, -3, -3, -1, 0, 0]
+      timeout_s: 90
+      max_tokens: 700
+
+    - id: code-s6-t3
+      title: "Longest increasing run"
+      category: tests
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `longest_increasing_run(nums: list[int])
+        -> int` that returns the length of the longest contiguous run of
+        strictly increasing numbers in `nums`. An empty list has a run
+        length of `0`. A list where no two consecutive elements increase
+        (e.g. all equal, or strictly decreasing) has a run length of `1`
+        (a single element is trivially a run) — except for the empty list,
+        which is `0`.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert longest_increasing_run([]) == 0
+          assert longest_increasing_run([5]) == 1
+          assert longest_increasing_run([1, 2, 3, 2, 3, 4, 5]) == 4
+          assert longest_increasing_run([5, 4, 3, 2, 1]) == 1
+          assert longest_increasing_run([1, 1, 1]) == 1
+          assert longest_increasing_run([1, 2, 2, 3, 4, 5, 1, 2]) == 4
+          assert longest_increasing_run([-5, -3, -3, -1, 0, 1, 2, -10]) == 5
+          assert longest_increasing_run([5, 4, 3, 2, 1, 2, 3]) == 3
+      timeout_s: 90
+      max_tokens: 700
+
+    - id: code-s6-t4
+      title: "Ticket priority queue"
+      category: multi_function
+      quick: false
+      validator: code_tests
+      prompt: |
+        Implement a class `TicketSystem` with:
+
+        - `open_ticket(ticket_id: str, priority: int)`: registers an open
+          ticket (a higher `priority` number is more urgent); raises
+          `ValueError` if `ticket_id` is already open.
+        - `close_ticket(ticket_id: str)`: closes an open ticket; raises
+          `ValueError` if it isn't currently open.
+        - a way for other code to see which tickets are currently open
+          (store them on an attribute of your choosing).
+
+        Also write a function `next_ticket(system: TicketSystem) -> str |
+        None` that returns the `ticket_id` of the highest-priority
+        currently-open ticket (ties broken by the lexicographically
+        smallest `ticket_id`), or `None` if no tickets are open.
+        `next_ticket` must read the system's own state, not keep a
+        separate copy.
+
+        Respond with a single fenced ```python code block containing both
+        the `TicketSystem` class and the `next_ticket` function.
+      validator_args:
+        tests: |
+          ts = TicketSystem(); ts.open_ticket("t1", 2); ts.open_ticket("t2", 5); ts.open_ticket("t3", 5)
+          assert next_ticket(ts) == "t2"
+          ts.close_ticket("t2")
+          assert next_ticket(ts) == "t3"
+          ts.close_ticket("t3")
+          assert next_ticket(ts) == "t1"
+          ts.close_ticket("t1")
+          assert next_ticket(ts) is None
+          import unittest; unittest.TestCase().assertRaises(ValueError, ts.close_ticket, "t1")
+          ts.open_ticket("t4", 1)
+          import unittest; unittest.TestCase().assertRaises(ValueError, ts.open_ticket, "t4", 9)
+          assert next_ticket(ts) == "t4"
+          ts.close_ticket("t4"); ts.open_ticket("t4", 100)
+          assert next_ticket(ts) == "t4"
+      timeout_s: 100
+      max_tokens: 900
+
+  7:
+    - id: code-s7-t1
+      title: "Budget-constrained meeting scheduler"
+      category: generation
+      quick: true
+      validator: code_tests
+      prompt: |
+        Write a Python function `interval_budget_scheduler(meetings:
+        list[tuple[int, int]], budget: int) -> list[int]` that selects a
+        subset of non-overlapping meetings (given as a list of `(start,
+        end)` tuples, indexed by their position in the input list) such
+        that the sum of the selected meetings' durations (`end - start`)
+        does not exceed `budget`. Among all subsets satisfying these
+        constraints:
+
+        1. maximize the number of meetings selected;
+        2. among ties, minimize the total selected duration;
+        3. among remaining ties, prefer the subset whose selected indices,
+           sorted ascending, are lexicographically smallest.
+
+        Two meetings overlap if one starts before the other ends (touching
+        endpoints, e.g. `(1, 3)` and `(3, 5)`, do NOT overlap). Return the
+        chosen original indices, sorted ascending. You will only be tested
+        on inputs with at most 8 meetings.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert interval_budget_scheduler([(1, 3), (3, 5), (0, 10)], 10) == [0, 1]
+          assert interval_budget_scheduler([], 5) == []
+          assert interval_budget_scheduler([(0, 1), (1, 2), (2, 3)], 100) == [0, 1, 2]
+          assert interval_budget_scheduler([(0, 5), (0, 1), (1, 2), (2, 3)], 3) == [1, 2, 3]
+          assert interval_budget_scheduler([(0, 2), (3, 5)], 1) == []
+          assert interval_budget_scheduler([(0, 2), (2, 4), (4, 6)], 4) == [0, 1]
+          assert interval_budget_scheduler([(0, 2), (2, 4), (4, 6), (0, 1), (1, 2)], 4) == [1, 3, 4]
+      timeout_s: 180
+      max_tokens: 2400
+
+    - id: code-s7-t2
+      title: "Ledger with undo"
+      category: multi_function
+      quick: false
+      validator: code_tests
+      prompt: |
+        Implement a class `LedgerProcessor` that manages named numeric
+        counters:
+
+        - `apply(action: str, key: str, value: int)`: if `action ==
+          "set"`, the counter for `key` becomes exactly `value`; if
+          `action == "add"`, `value` is added to the counter for `key`
+          (which starts at `0` if `key` hasn't been seen before). Any
+          other `action` raises `ValueError`. Each successful call is
+          remembered internally so it can be undone.
+        - `undo()`: reverses the effect of the most recently applied
+          action, restoring the exact counter value the key had
+          immediately before that action, and removes it from the undo
+          history so a second `undo()` call undoes the action before it.
+          Calling `undo()` when there is nothing left to undo raises
+          `ValueError`.
+        - `state() -> dict[str, int]`: returns the current counters as a
+          plain dict (only keys that have been touched by `apply` at
+          least once, even if later undone back to `0`).
+
+        Also write a function `replay(events: list[tuple[str, str, int]])
+        -> dict[str, int]` that creates a fresh `LedgerProcessor`, applies
+        every `(action, key, value)` triple in `events` in order via
+        `apply`, and returns its final `state()`.
+
+        Respond with a single fenced ```python code block containing both
+        the `LedgerProcessor` class and the `replay` function.
+      validator_args:
+        tests: |
+          lp = LedgerProcessor(); lp.apply("set", "x", 5); lp.apply("add", "x", 3); lp.apply("add", "y", 10)
+          assert lp.state() == {"x": 8, "y": 10}
+          lp.undo()
+          assert lp.state() == {"x": 8, "y": 0}
+          lp.undo()
+          assert lp.state() == {"x": 5, "y": 0}
+          lp.undo()
+          assert lp.state() == {"x": 0, "y": 0}
+          import unittest; unittest.TestCase().assertRaises(ValueError, lp.undo)
+          import unittest; unittest.TestCase().assertRaises(ValueError, lp.apply, "multiply", "x", 2)
+          assert replay([("add", "a", 1), ("add", "a", 2), ("set", "b", 9)]) == {"a": 3, "b": 9}
+          assert replay([]) == {}
+          lp.apply("add", "z", 5)
+          assert lp.state() == {"x": 0, "y": 0, "z": 5}
+          lp.undo()
+          assert lp.state() == {"x": 0, "y": 0, "z": 0}
+          lp2 = LedgerProcessor(); lp2.apply("set", "x", 5); lp2.apply("set", "x", 5)
+          lp2.undo()
+          assert lp2.state() == {"x": 5}
+          lp2.undo()
+          assert lp2.state() == {"x": 0}
+      timeout_s: 180
+      max_tokens: 2400
+
+    - id: code-s7-t3
+      title: "Minimum fixed-size boxes to cover points"
+      category: generation
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `min_boxes_to_cover(points: list[int],
+        box_size: int) -> int` that returns the minimum number of boxes
+        needed to cover every point in `points`, where each box is a
+        closed interval of length exactly `box_size` (i.e. `[start, start
+        + box_size]`) that you may place starting at any position, and a
+        point `p` is covered by a box if `start <= p <= start + box_size`.
+        `points` may be given in any order and may contain duplicates. If
+        `points` is empty, return `0`.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert min_boxes_to_cover([1, 2, 3], 10) == 1
+          assert min_boxes_to_cover([], 5) == 0
+          assert min_boxes_to_cover([1, 5, 9], 4) == 2
+          assert min_boxes_to_cover([1, 2, 10, 11, 20], 1) == 3
+          assert min_boxes_to_cover([1, 1, 1, 1], 0) == 1
+          assert min_boxes_to_cover([1, 3, 6, 8, 15], 2) == 3
+          assert min_boxes_to_cover([-5, -5, -5, 0, 0, 5], 5) == 2
+          assert min_boxes_to_cover([0, 5, 10, 15], 5) == 2
+      timeout_s: 120
+      max_tokens: 2200
+
+    - id: code-s7-t4
+      title: "Versioned key-value store at scale"
+      category: multi_function
+      quick: false
+      validator: code_tests
+      prompt: |
+        Implement a class `VersionedDict` that tracks the full history of
+        a key-value store:
+
+        - `set(key: str, value)`: stores `value` for `key` and creates a
+          new version snapshot (version numbers start at `1` for the very
+          first `set` call and increase by `1` on every subsequent `set`
+          call, even if the key was already set to the same value).
+        - `get(key: str, version: int = None)`: returns the value `key`
+          had at the given `version` number (the most recent `set` of
+          that key at or before that version); if `version` is omitted
+          (`None`), returns the current (latest) value. Returns `None` if
+          the key had no value yet at that point.
+        - `current_version() -> int`: returns the number of the most
+          recent version (`0` if `set` was never called).
+
+        Also write a function `diff_versions(vd: VersionedDict, v1: int,
+        v2: int, keys: list[str]) -> dict` that returns a dict mapping
+        each key in `keys` to a `(value_at_v1, value_at_v2)` tuple, but
+        only including keys whose value actually differs between `v1` and
+        `v2`.
+
+        This will be tested with a single key set hundreds of thousands of
+        times, followed by thousands of `get(key, version=...)` lookups at
+        scattered versions. Storing each value's version history and
+        scanning it linearly per `get` call will NOT finish in time at
+        that scale — you need each `get` to do a binary search (e.g.
+        `bisect`) over that key's own history instead of a linear scan.
+
+        Respond with a single fenced ```python code block containing both
+        the `VersionedDict` class and the `diff_versions` function.
+      validator_args:
+        tests: |
+          vd = VersionedDict(); vd.set("a", 1); vd.set("b", 2); vd.set("a", 3)
+          assert vd.current_version() == 3
+          assert vd.get("a") == 3
+          assert vd.get("a", version=1) == 1
+          assert vd.get("a", version=2) == 1
+          assert vd.get("b", version=1) is None
+          assert vd.get("b", version=2) == 2
+          assert vd.get("c") is None
+          assert diff_versions(vd, 1, 3, ["a", "b"]) == {"a": (1, 3), "b": (None, 2)}
+          assert diff_versions(vd, 2, 3, ["a", "b"]) == {"a": (1, 3)}
+          vd2 = VersionedDict()
+          assert vd2.current_version() == 0
+          assert vd2.get("x") is None
+          assert diff_versions(vd, 0, 3, ["a", "b"]) == {"a": (None, 3), "b": (None, 2)}
+          vd3 = VersionedDict()
+          [vd3.set("x", i) for i in range(500000)]
+          assert vd3.current_version() == 500000
+          _q = [vd3.get("x", version=q) for q in range(1, 500001, 50)]
+          assert len(_q) > 9900
+        timeout_s: 15
+      timeout_s: 200
+      max_tokens: 2600
+
+  8:
+    - id: code-s8-t1
+      title: "Sliding-window rate limiter at scale"
+      category: multi_function
+      quick: true
+      validator: code_tests
+      prompt: |
+        Implement a class `RateLimiter(max_calls: int, window: int)` with:
+
+        - `allow(timestamp: int) -> bool`: given an integer timestamp
+          (timestamps are provided by the caller in non-decreasing order —
+          you don't need to handle out-of-order calls), returns `True` and
+          records this call if fewer than `max_calls` previously-recorded
+          calls have a timestamp within `(timestamp - window,
+          timestamp]` (i.e. anything more than `window` in the past no
+          longer counts); otherwise returns `False` and does NOT record
+          the call.
+
+        Also write a function `simulate(limiter: RateLimiter, timestamps:
+        list[int]) -> list[bool]` that calls `limiter.allow(t)` for each
+        `t` in `timestamps`, in order, and returns the list of results.
+
+        This will be tested with hundreds of thousands of calls. Re-scanning
+        every previously recorded call on every `allow()` call (an approach
+        whose cost per call grows with how many calls are still in the
+        window) will NOT finish in time at that scale — you need each
+        `allow()` call to do amortized constant-time work, e.g. a
+        `collections.deque` you only ever pop from the front.
+
+        Respond with a single fenced ```python code block containing both
+        the `RateLimiter` class and the `simulate` function.
+      validator_args:
+        tests: |
+          rl = RateLimiter(max_calls=2, window=10)
+          assert simulate(rl, [0, 1, 2]) == [True, True, False]
+          rl2 = RateLimiter(max_calls=2, window=10)
+          assert simulate(rl2, [0, 1, 2, 15]) == [True, True, False, True]
+          rl3 = RateLimiter(max_calls=1, window=5)
+          assert simulate(rl3, [0, 5, 6]) == [True, True, False]
+          rl4 = RateLimiter(max_calls=3, window=0)
+          assert simulate(rl4, [1, 1, 1, 2]) == [True, True, True, True]
+          assert simulate(RateLimiter(max_calls=1, window=1), []) == []
+          rl5 = RateLimiter(max_calls=1, window=3)
+          assert simulate(rl5, [0, 3, 3, 6]) == [True, True, False, True]
+          rl6 = RateLimiter(max_calls=1000, window=1000)
+          _ts = list(range(300000))
+          _out = simulate(rl6, _ts)
+          assert len(_out) == 300000
+          assert sum(_out) > 0
+        timeout_s: 15
+      timeout_s: 150
+      max_tokens: 2600
+
+    - id: code-s8-t2
+      title: "Library catalog with overdue tracking"
+      category: multi_function
+      quick: false
+      validator: code_tests
+      prompt: |
+        Implement a class `LibraryCatalog` with:
+
+        - `checkout(book_id: str, member_id: str, day: int)`: records that
+          `member_id` checked out `book_id` on day `day`; raises
+          `ValueError` if `book_id` is already checked out (and not yet
+          returned).
+        - `return_book(book_id: str, day: int)`: marks `book_id` as
+          returned; raises `ValueError` if `book_id` isn't currently
+          checked out.
+
+        Also write a function `overdue_members(catalog: LibraryCatalog,
+        current_day: int, due_days: int) -> list[str]` that returns,
+        sorted alphabetically and without duplicates, the `member_id`s who
+        currently have at least one book checked out (not yet returned)
+        for which `current_day - checkout_day > due_days`.
+
+        Respond with a single fenced ```python code block containing both
+        the `LibraryCatalog` class and the `overdue_members` function.
+      validator_args:
+        tests: |
+          cat = LibraryCatalog(); cat.checkout("b1", "alice", 0); cat.checkout("b2", "bob", 5); cat.checkout("b3", "alice", 8)
+          assert overdue_members(cat, 10, 5) == ["alice"]
+          cat.return_book("b1", 10)
+          assert overdue_members(cat, 10, 5) == []
+          cat.checkout("b4", "carol", 0)
+          assert overdue_members(cat, 20, 5) == ["alice", "bob", "carol"]
+          import unittest; unittest.TestCase().assertRaises(ValueError, cat.checkout, "b2", "dave", 12)
+          import unittest; unittest.TestCase().assertRaises(ValueError, cat.return_book, "b1", 15)
+          cat.checkout("b5", "alice", 0)
+          assert overdue_members(cat, 20, 5) == ["alice", "bob", "carol"]
+          cat2 = LibraryCatalog(); cat2.checkout("bx", "eve", 0)
+          assert overdue_members(cat2, 5, 5) == []
+          assert overdue_members(cat2, 6, 5) == ["eve"]
+      timeout_s: 170
+      max_tokens: 2200
+
+    - id: code-s8-t3
+      title: "Sensor telemetry duplicate alarm at scale"
+      category: generation
+      quick: false
+      validator: code_tests
+      prompt: |
+        Write a Python function `has_recent_duplicate(readings: list[int],
+        window: int) -> bool` that returns `True` if the same value occurs
+        at two different positions `i < j` in `readings` with `j - i <=
+        window`, and `False` otherwise. `window == 0` must always return
+        `False` (no two distinct positions can satisfy `j - i <= 0` when
+        `j > i`). An empty list returns `False`.
+
+        This function will be tested on inputs with up to a few hundred
+        thousand readings. An approach that compares every pair of
+        readings within the window (e.g. a nested loop re-scanning the
+        last `window` readings for every position) will NOT finish in
+        time on the largest inputs. You need an approach that processes
+        each reading in roughly constant amortized time — for example,
+        keeping track of the most recent position each value was seen at.
+
+        Respond with a single fenced ```python code block containing only
+        the function.
+      validator_args:
+        tests: |
+          assert has_recent_duplicate([1, 2, 3, 1], 3) == True
+          assert has_recent_duplicate([1, 2, 3, 1], 2) == False
+          assert has_recent_duplicate([], 5) == False
+          assert has_recent_duplicate([1, 1], 0) == False
+          assert has_recent_duplicate([5, 5], 1) == True
+          assert has_recent_duplicate(list(range(200000)), 50000) is False
+          assert has_recent_duplicate(list(range(100000)) + [99999], 1) is True
+        timeout_s: 15
+      timeout_s: 150
+      max_tokens: 900
+
+    - id: code-s8-t4
+      title: "Budget tracker with spike detection"
+      category: multi_function
+      quick: false
+      validator: code_tests
+      prompt: |
+        Implement a class `BudgetTracker` with:
+
+        - `record_expense(category: str, amount: float, day: int)`:
+          records an expense of `amount` in `category` on day `day`
+          (multiple expenses can share a day).
+
+        Also write a function `category_spikes(tracker: BudgetTracker,
+        threshold_ratio: float) -> list[str]` that returns, sorted
+        alphabetically, the categories for which at least one single day's
+        TOTAL expense (the sum of all expenses recorded on that day for
+        that category) exceeds `threshold_ratio` times that category's own
+        average daily expense. A category's "average daily expense" is its
+        total expense across all its recorded expenses, divided by the
+        number of DISTINCT days it has at least one expense on. A category
+        with only a single distinct day of expenses can never spike (its
+        one day's total always equals its own average) and must never be
+        included, regardless of `threshold_ratio`.
+
+        Respond with a single fenced ```python code block containing both
+        the `BudgetTracker` class and the `category_spikes` function.
+      validator_args:
+        tests: |
+          bt = BudgetTracker(); bt.record_expense("food", 10, 1); bt.record_expense("food", 10, 2); bt.record_expense("food", 100, 3); bt.record_expense("rent", 500, 1); bt.record_expense("rent", 500, 15)
+          assert category_spikes(bt, 2.0) == ["food"]
+          bt2 = BudgetTracker(); bt2.record_expense("solo", 999, 1)
+          assert category_spikes(bt2, 0.001) == []
+          bt3 = BudgetTracker(); bt3.record_expense("a", 5, 1); bt3.record_expense("a", 5, 2)
+          assert category_spikes(bt3, 1.5) == []
+          bt4 = BudgetTracker(); bt4.record_expense("x", 10, 1); bt4.record_expense("x", 10, 2)
+          assert category_spikes(bt4, 1.0) == []
+          bt5 = BudgetTracker(); bt5.record_expense("y", 10, 1); bt5.record_expense("y", 10, 2); bt5.record_expense("y", 50, 3)
+          assert category_spikes(bt5, 2.0) == ["y"]
+      timeout_s: 180
+      max_tokens: 2400

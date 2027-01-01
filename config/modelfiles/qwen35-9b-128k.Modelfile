@@ -1,0 +1,51 @@
+# qwen35-9b-128k — catalogue uniquement (2026-09-17), aucun role assigne.
+#
+# Base : bartowski/Qwen_Qwen3.5-9B-GGUF, 9,2 Md, architecture `qwen35`,
+# contexte natif 262144, capacites tools/thinking/vision (projecteur CLIP
+# auto-cable par le pull hf.co, 456 M de parametres, non exploite ici).
+# Quantification Q8_0 — 10 Gio sur le disque. C'est le modele de base dont
+# Ornith 1.5 derive par continued pretraining/RL — sans cet entrainement
+# supplementaire.
+#
+#   ollama pull hf.co/bartowski/Qwen_Qwen3.5-9B-GGUF:Q8_0
+#   ollama create qwen35-9b-128k -f config/modelfiles/qwen35-9b-128k.Modelfile
+#
+# ## Le palier retenu, mesure sur cette machine (RX 6800, 15,98 Gio)
+#
+#   65536   : 11,94 Gio totale, 0 % deport CPU
+#   131072  : 13,99 Gio totale, 0 % deport CPU   <- retenu
+#   262144  : 15,68 Gio totale, **27,2 % deport CPU** — rejete
+#
+# Meme comportement que ornith-1.5-9b-192k, chiffres tres proches (memes
+# poids Q8_0, meme famille qwen35, meme taille) : 256k annonce en natif,
+# mais 128k est le plus grand palier qui tient entierement en VRAM ici.
+#
+# ## Pourquoi ce modele n'a pas ete pousse au banc de code
+#
+# Un ping trivial ("reponds par un mot") a mesure **plus de 44 minutes**
+# de calcul reel sans reponse quand le raisonnement par defaut du modele
+# n'est pas explicitement coupe (`"think": false` au niveau racine de la
+# requete /api/chat — le passer dans `options` ne fonctionne pas, Ollama
+# l'ignore silencieusement a cet endroit). Avec `think: false`, la meme
+# requete repond en 2,7 s. Ornith 1.5, qui derive du meme modele de base,
+# montre le meme comportement sur ses deux epreuves de code les plus
+# dures (voir docs/model-selection.md) — pas une anomalie isolee, mais un
+# trait partage par la lignee qwen35 continued-pretrain de ce depot.
+#
+# Ce modele n'ayant aucun role assigne (Ornith 1.5, son propre descendant
+# mesure superieur sur ces memes epreuves de code par l'editeur, occupe
+# deja `standard`), le banc de code complet n'a pas ete rejoue ici — le
+# risque de blocage de plusieurs heures sur les epreuves les plus dures
+# n'etait pas justifie pour un modele hors routage. A refaire si ce
+# modele est un jour candidat a un role reel.
+
+FROM hf.co/bartowski/Qwen_Qwen3.5-9B-GGUF:Q8_0
+
+TEMPLATE {{ .Prompt }}
+RENDERER qwen3.5
+PARSER qwen3.5
+
+PARAMETER num_ctx 131072
+PARAMETER temperature 0.6
+PARAMETER top_p 0.95
+PARAMETER top_k 20

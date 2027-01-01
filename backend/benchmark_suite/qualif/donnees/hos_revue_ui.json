@@ -1,0 +1,551 @@
+{
+ "version": "1.0",
+ "genre": "revue_ui",
+ "description": "Écran d'application dessiné (PIL) avec un défaut visuel semé, ou sain. Score = 0,6 × défaut juste + 0,4 × zone juste (grille 3×3) ; écran sain : 1 si « aucun ».",
+ "consigne_systeme": "Tu fais la revue visuelle d'interfaces. Tu signales le défaut visuel principal réellement visible, sans en inventer.",
+ "categories": [
+  "contraste",
+  "texte_tronque",
+  "chevauchement",
+  "desalignement",
+  "hors_ecran",
+  "aucun"
+ ],
+ "zones": [
+  "haut-gauche",
+  "haut-centre",
+  "haut-droite",
+  "milieu-gauche",
+  "centre",
+  "milieu-droite",
+  "bas-gauche",
+  "bas-centre",
+  "bas-droite"
+ ],
+ "cas": [
+  {
+   "id": "ui-01",
+   "categorie": "contraste",
+   "defaut": "contraste",
+   "zone": "bas-droite",
+   "ecran": {
+    "taille": [
+     960,
+     640
+    ],
+    "fond": "#f4f5f7",
+    "elements": [
+     {
+      "type": "barre",
+      "boite": [
+       0,
+       0,
+       960,
+       64
+      ],
+      "texte": "Paramètres du compte"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       140,
+       400,
+       40
+      ],
+      "libelle": "Nom"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       240,
+       400,
+       40
+      ],
+      "libelle": "Adresse e-mail"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       340,
+       400,
+       40
+      ],
+      "libelle": "Téléphone"
+     },
+     {
+      "type": "carte",
+      "boite": [
+       520,
+       120,
+       380,
+       120
+      ],
+      "texte": "Abonnement : Pro"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       560,
+       540,
+       160,
+       48
+      ],
+      "texte": "Annuler",
+      "couleur": "#6b7280"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       740,
+       540,
+       180,
+       48
+      ],
+      "texte": "Enregistrer",
+      "couleur": "#8aa4d6",
+      "texte_couleur": "#93acd9"
+     }
+    ]
+   },
+   "quick": true
+  },
+  {
+   "id": "ui-02",
+   "categorie": "aucun",
+   "defaut": "aucun",
+   "zone": null,
+   "ecran": {
+    "taille": [
+     960,
+     640
+    ],
+    "fond": "#f4f5f7",
+    "elements": [
+     {
+      "type": "barre",
+      "boite": [
+       0,
+       0,
+       960,
+       64
+      ],
+      "texte": "Paramètres du compte"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       140,
+       400,
+       40
+      ],
+      "libelle": "Nom"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       240,
+       400,
+       40
+      ],
+      "libelle": "Adresse e-mail"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       340,
+       400,
+       40
+      ],
+      "libelle": "Téléphone"
+     },
+     {
+      "type": "carte",
+      "boite": [
+       520,
+       120,
+       380,
+       120
+      ],
+      "texte": "Abonnement : Pro"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       560,
+       540,
+       160,
+       48
+      ],
+      "texte": "Annuler",
+      "couleur": "#6b7280"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       740,
+       540,
+       180,
+       48
+      ],
+      "texte": "Enregistrer",
+      "couleur": "#2563eb"
+     }
+    ]
+   },
+   "quick": true
+  },
+  {
+   "id": "ui-03",
+   "categorie": "texte_tronque",
+   "defaut": "texte_tronque",
+   "zone": "bas-gauche",
+   "ecran": {
+    "taille": [
+     960,
+     640
+    ],
+    "fond": "#f4f5f7",
+    "elements": [
+     {
+      "type": "barre",
+      "boite": [
+       0,
+       0,
+       960,
+       64
+      ],
+      "texte": "Paramètres du compte"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       140,
+       400,
+       40
+      ],
+      "libelle": "Nom"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       240,
+       400,
+       40
+      ],
+      "libelle": "Adresse e-mail"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       340,
+       400,
+       40
+      ],
+      "libelle": "Téléphone"
+     },
+     {
+      "type": "carte",
+      "boite": [
+       520,
+       120,
+       380,
+       120
+      ],
+      "texte": "Abonnement : Pro"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       60,
+       540,
+       150,
+       48
+      ],
+      "texte": "Enregistrer les modifications",
+      "couleur": "#2563eb"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ui-04",
+   "categorie": "chevauchement",
+   "defaut": "chevauchement",
+   "zone": "haut-droite",
+   "ecran": {
+    "taille": [
+     960,
+     640
+    ],
+    "fond": "#f4f5f7",
+    "elements": [
+     {
+      "type": "barre",
+      "boite": [
+       0,
+       0,
+       960,
+       64
+      ],
+      "texte": "Paramètres du compte"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       140,
+       400,
+       40
+      ],
+      "libelle": "Nom"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       240,
+       400,
+       40
+      ],
+      "libelle": "Adresse e-mail"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       340,
+       400,
+       40
+      ],
+      "libelle": "Téléphone"
+     },
+     {
+      "type": "carte",
+      "boite": [
+       520,
+       120,
+       380,
+       120
+      ],
+      "texte": "Abonnement : Pro — 19 €/mois"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       560,
+       540,
+       160,
+       48
+      ],
+      "texte": "Annuler",
+      "couleur": "#6b7280"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       740,
+       540,
+       180,
+       48
+      ],
+      "texte": "Enregistrer",
+      "couleur": "#2563eb"
+     },
+     {
+      "type": "texte",
+      "boite": [
+       538,
+       158,
+       300,
+       30
+      ],
+      "texte": "Prochaine facture : 12/11/2026"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ui-05",
+   "categorie": "desalignement",
+   "defaut": "desalignement",
+   "zone": "milieu-gauche",
+   "ecran": {
+    "taille": [
+     960,
+     640
+    ],
+    "fond": "#f4f5f7",
+    "elements": [
+     {
+      "type": "barre",
+      "boite": [
+       0,
+       0,
+       960,
+       64
+      ],
+      "texte": "Paramètres du compte"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       140,
+       400,
+       40
+      ],
+      "libelle": "Nom"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       240,
+       400,
+       40
+      ],
+      "libelle": "Adresse e-mail"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       100,
+       340,
+       400,
+       40
+      ],
+      "libelle": "Téléphone"
+     },
+     {
+      "type": "carte",
+      "boite": [
+       520,
+       120,
+       380,
+       120
+      ],
+      "texte": "Abonnement : Pro"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       560,
+       540,
+       160,
+       48
+      ],
+      "texte": "Annuler",
+      "couleur": "#6b7280"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       740,
+       540,
+       180,
+       48
+      ],
+      "texte": "Enregistrer",
+      "couleur": "#2563eb"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ui-06",
+   "categorie": "hors_ecran",
+   "defaut": "hors_ecran",
+   "zone": "haut-droite",
+   "ecran": {
+    "taille": [
+     960,
+     640
+    ],
+    "fond": "#f4f5f7",
+    "elements": [
+     {
+      "type": "barre",
+      "boite": [
+       0,
+       0,
+       960,
+       64
+      ],
+      "texte": "Paramètres du compte"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       140,
+       400,
+       40
+      ],
+      "libelle": "Nom"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       240,
+       400,
+       40
+      ],
+      "libelle": "Adresse e-mail"
+     },
+     {
+      "type": "champ",
+      "boite": [
+       60,
+       340,
+       400,
+       40
+      ],
+      "libelle": "Téléphone"
+     },
+     {
+      "type": "carte",
+      "boite": [
+       800,
+       120,
+       380,
+       120
+      ],
+      "texte": "Abonnement : Pro"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       560,
+       540,
+       160,
+       48
+      ],
+      "texte": "Annuler",
+      "couleur": "#6b7280"
+     },
+     {
+      "type": "bouton",
+      "boite": [
+       740,
+       540,
+       180,
+       48
+      ],
+      "texte": "Enregistrer",
+      "couleur": "#2563eb"
+     }
+    ]
+   }
+  }
+ ]
+}

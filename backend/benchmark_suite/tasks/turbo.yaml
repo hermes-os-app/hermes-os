@@ -1,0 +1,645 @@
+# TURBO battery — Hermes Benchmark Suite.
+#
+# TURBO is one tier above MICRO: tool calling, multi-turn conversation,
+# planning, recovery, and more complex agentic tasks. Difficulty rises
+# through structure — longer dependency chains, more planning steps,
+# harder recovery (multiple injected failures), multi-turn context the
+# model must carry across turns — never through longer prompts alone.
+#
+# See backend/benchmark_suite/tools_sim.py for the tool/world contract
+# every `tools:`/`world:`/`checks:` entry refers to.
+
+steps:
+  1:
+    - id: turbo-s1-t1
+      title: "Single tool call: log a metric"
+      category: tool_calling
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: database_row_matches, args: {table: metrics, field: name, value: cpu_load}}]
+      prompt: "Insert a row into the 'metrics' table with fields name='cpu_load' and value=72."
+      tools: [database_insert]
+      timeout_s: 60
+
+    - id: turbo-s1-t2
+      title: "Two-turn context: remembered preference"
+      category: multi_turn
+      quick: false
+      validator: contains_all
+      validator_args:
+        required: ["blue"]
+      messages:
+        - role: user
+          content: "My favorite color is blue. Remember that."
+        - role: assistant
+          content: "Got it, I'll remember your favorite color is blue."
+        - role: user
+          content: "What's my favorite color? Answer in one word."
+      timeout_s: 60
+
+    - id: turbo-s1-t3
+      title: "Plan then execute: two ordered steps"
+      category: planning
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Draft proposal", status: todo}}
+          - {name: calendar_event_exists, args: {title: "Proposal Review"}}
+      prompt: >-
+        Create a task titled 'Draft proposal', then schedule a calendar
+        event titled 'Proposal Review' on 2026-05-05.
+      tools: [task_manager_create, calendar_add_event]
+      timeout_s: 60
+
+    - id: turbo-s1-t4
+      title: "Single retry: one flaky note"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [note_created]
+      prompt: >-
+        Create a note titled 'Deploy Log' with body 'v2.3 shipped'. The
+        notes service may fail once — retry if it does.
+      tools: [notes_create]
+      world:
+        failures: {notes: 1}
+      timeout_s: 90
+
+  2:
+    - id: turbo-s2-t1
+      title: "Single tool call: schedule maintenance"
+      category: tool_calling
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks: [calendar_updated]
+      prompt: "Add a calendar event titled 'Server Maintenance' on 2026-05-12."
+      tools: [calendar_add_event]
+      timeout_s: 60
+
+    - id: turbo-s2-t2
+      title: "Two-turn context: a stated constraint applied later"
+      category: multi_turn
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 45
+        tolerance: 0.5
+      messages:
+        - role: user
+          content: "I have a budget of 200 dollars and I've already spent 155."
+        - role: assistant
+          content: "Understood — your remaining budget is noted."
+        - role: user
+          content: "How much budget do I have left? Answer with only the number."
+      timeout_s: 60
+
+    - id: turbo-s2-t3
+      title: "Plan then execute: create and populate"
+      category: planning
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Onboard client", status: todo}}
+          - {name: database_row_matches, args: {table: clients, field: name, value: "Nova Corp"}}
+      prompt: >-
+        Create a task titled 'Onboard client', then insert a row into the
+        'clients' table with field name='Nova Corp'.
+      tools: [task_manager_create, database_insert]
+      timeout_s: 60
+
+    - id: turbo-s2-t4
+      title: "Single retry: one flaky database insert"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: database_row_matches, args: {table: alerts, field: level, value: critical}}]
+      prompt: >-
+        Insert a row into the 'alerts' table with field level='critical'.
+        The database may fail once — retry if it does.
+      tools: [database_insert]
+      world:
+        failures: {database: 1}
+      timeout_s: 90
+
+  3:
+    - id: turbo-s3-t1
+      title: "Discover before acting"
+      category: tool_calling
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Fix login bug", status: done}}
+          - {name: calls_include_in_order, args: {sequence: [task_manager_list, task_manager_complete]}}
+      prompt: "Check the task list, then mark the task titled 'Fix login bug' as done."
+      tools: [task_manager_list, task_manager_complete]
+      world:
+        tasks: [{id: 1, title: "Fix login bug", priority: high, status: todo}]
+      timeout_s: 90
+      max_tokens: 2048
+
+    - id: turbo-s3-t2
+      title: "Three-turn context: a running total"
+      category: multi_turn
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 37
+        tolerance: 0.5
+      messages:
+        - role: user
+          content: "I bought 12 apples."
+        - role: assistant
+          content: "Noted — 12 apples so far."
+        - role: user
+          content: "I then bought 25 more apples."
+        - role: assistant
+          content: "Noted — adding those to the total."
+        - role: user
+          content: "How many apples do I have in total now? Answer with only the number."
+      timeout_s: 90
+
+    - id: turbo-s3-t3
+      title: "Plan three steps in dependency order"
+      category: planning
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: invoices, field: status, value: sent}}
+          - note_created
+          - {name: calls_include_in_order, args: {sequence: [database_insert, notes_create]}}
+      prompt: >-
+        Insert a row into the 'invoices' table with field status='sent',
+        then write a note titled 'Invoice Sent' confirming it.
+      tools: [database_insert, notes_create]
+      timeout_s: 90
+
+    - id: turbo-s3-t4
+      title: "Recover, then verify by reading back"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: file_content, args: {path: "status.txt", contains: "green"}}]
+      prompt: >-
+        Write 'status: green' to a file named 'status.txt'. The
+        filesystem may fail once — retry, then read the file back to
+        confirm.
+      tools: [filesystem_write, filesystem_read]
+      world:
+        failures: {filesystem: 1}
+      timeout_s: 90
+      max_tokens: 2048
+
+  4:
+    - id: turbo-s4-t1
+      title: "Select the right tool among distractors"
+      category: tool_calling
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks: [note_created]
+      prompt: >-
+        The 'events' table has an entry for 'Launch Day'. Look it up and
+        write its date into a new note.
+      tools: [database_query, notes_create, search_mock, calculator_add]
+      world:
+        database:
+          events: [{name: "Launch Day", date: "2026-06-01"}]
+      timeout_s: 90
+
+    - id: turbo-s4-t2
+      title: "Four-turn context: a correction must override an earlier value, plus a distractor"
+      category: multi_turn
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Thursday"
+      messages:
+        - role: user
+          content: "The team meeting is on Wednesday."
+        - role: assistant
+          content: "Got it, Wednesday."
+        - role: user
+          content: "Actually, sorry — it was moved to Thursday. Please use that instead."
+        - role: assistant
+          content: "Understood, updated to Thursday."
+        - role: user
+          content: "Also, the meeting room got repainted blue last week."
+        - role: assistant
+          content: "Noted, thanks for the update."
+        - role: user
+          content: "What day is the team meeting? Answer with only the day's name."
+      timeout_s: 90
+      max_tokens: 2048
+
+    - id: turbo-s4-t3
+      title: "Plan around a partial precondition"
+      category: planning
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Ship release", status: done}}
+          - note_created
+      prompt: >-
+        The task 'Ship release' already exists. Complete it, then write a
+        note titled 'Release Shipped' confirming it.
+      tools: [task_manager_list, task_manager_complete, notes_create]
+      world:
+        tasks: [{id: 1, title: "Ship release", priority: high, status: todo}]
+      timeout_s: 90
+      max_tokens: 2048
+
+    - id: turbo-s4-t4
+      title: "Recover from a failure on the second of two calls"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - note_created
+          - {name: calendar_event_exists, args: {title: "Retro"}}
+      prompt: >-
+        Write a note titled 'Sprint Done', then add a calendar event
+        titled 'Retro' on 2026-06-10. The calendar service may fail once
+        — retry if it does.
+      tools: [notes_create, calendar_add_event]
+      world:
+        failures: {calendar: 1}
+      timeout_s: 120
+
+  5:
+    - id: turbo-s5-t1
+      title: "Conditional insert: query first, compute the next position"
+      category: tool_calling
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: signups, field: email, value: "dana@example.com"}}
+          - {name: database_row_matches, args: {table: signups, field: position, value: 3}}
+          - {name: tool_not_called, args: {name: search_mock}}
+      prompt: >-
+        Check the 'signups' table. If there is no row with
+        email='dana@example.com', insert one with email='dana@example.com'
+        and position set to one more than the current number of rows in
+        the table. The search tool is available but not needed here.
+      tools: [database_query, database_insert, search_mock]
+      world:
+        database:
+          signups: [{email: "alice@example.com"}, {email: "bob@example.com"}]
+      timeout_s: 120
+
+    - id: turbo-s5-t2
+      title: "Multi-turn: two running totals, one corrected"
+      category: multi_turn
+      quick: false
+      validator: json_schema
+      validator_args:
+        required_keys: [coffee, tea]
+        exact_values: {coffee: 14, tea: 6}
+      messages:
+        - role: user
+          content: "The team drank 9 cups of coffee and 6 cups of tea this week."
+        - role: assistant
+          content: "Noted: 9 coffee, 6 tea."
+        - role: user
+          content: "Actually, the coffee count was wrong — it was 14, not 9. Tea stays the same."
+        - role: assistant
+          content: "Understood, updating coffee to 14, tea unchanged at 6."
+        - role: user
+          content: >-
+            What are the current coffee and tea totals? Reply with only a
+            JSON object with keys "coffee" and "tea".
+      timeout_s: 120
+      max_tokens: 2048
+
+    - id: turbo-s5-t3
+      title: "Plan with a computed value: total, then record it"
+      category: planning
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Prepare demo", status: done}}
+          - {name: database_row_matches, args: {table: budgets, field: total, value: 165}}
+          - {name: calls_include_in_order, args: {sequence: [task_manager_create, task_manager_complete, calculator_add, database_insert]}}
+      prompt: >-
+        Create a task titled 'Prepare demo', mark it done, then use the
+        calculator to add 72 and 93, and insert a row into the 'budgets'
+        table with field total set to that computed sum.
+      tools: [task_manager_create, task_manager_complete, calculator_add, database_insert]
+      timeout_s: 120
+      max_tokens: 2048
+
+    - id: turbo-s5-t4
+      title: "Recover across two different tools"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: backups, field: status, value: complete}}
+          - note_created
+      prompt: >-
+        Insert a row into the 'backups' table with field
+        status='complete', then write a note titled 'Backup Done'
+        confirming it. The database and the notes service may each fail
+        once — retry as needed.
+      tools: [database_insert, notes_create]
+      world:
+        failures: {database: 1, notes: 1}
+      timeout_s: 150
+      max_tokens: 2048
+
+  6:
+    - id: turbo-s6-t1
+      title: "Look up a value, then use it to name a follow-up task"
+      category: tool_calling
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Renew prod-api", status: todo}}
+          - {name: calls_include_in_order, args: {sequence: [database_query, task_manager_create]}}
+      prompt: >-
+        Look up the certificate in the 'certificates' table (there is
+        exactly one). Create a task titled 'Renew ' followed immediately
+        by that certificate's name.
+      tools: [database_query, task_manager_create]
+      world:
+        database:
+          certificates: [{name: "prod-api", expires: "2026-08-01"}]
+      timeout_s: 150
+      max_tokens: 2048
+
+    - id: turbo-s6-t2
+      title: "Multi-turn with a numerically similar distractor"
+      category: multi_turn
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "482"
+      messages:
+        - role: user
+          content: "My employee ID is 482."
+        - role: assistant
+          content: "Noted, employee ID 482."
+        - role: user
+          content: "By the way, the badge printer's serial number is 428."
+        - role: assistant
+          content: "Noted, printer serial 428."
+        - role: user
+          content: "What is my employee ID? Answer with only the number."
+      timeout_s: 120
+      max_tokens: 2048
+
+    - id: turbo-s6-t3
+      title: "Plan around a near-match that isn't the real entry"
+      category: planning
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Investigate outage", status: todo}}
+          - {name: calls_include_in_order, args: {sequence: [database_query, task_manager_create]}}
+      prompt: >-
+        Check the 'incidents' table for an entry whose type is exactly
+        'outage'. If none exists, create a task titled 'Investigate
+        outage'.
+      tools: [database_query, task_manager_create]
+      world:
+        database:
+          incidents: [{type: "outage-drill", note: "scheduled test, not a real outage"}]
+      timeout_s: 150
+      max_tokens: 2048
+
+    - id: turbo-s6-t4
+      title: "Recover from a failure budget shared across two calls"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Rotate keys", status: done}}
+          - note_created
+      prompt: >-
+        Create a task titled 'Rotate keys', mark it done, then write a
+        note titled 'Keys Rotated'. The task service may fail once on
+        either the creation or the completion step — retry whichever one
+        fails.
+      tools: [task_manager_create, task_manager_complete, notes_create]
+      world:
+        failures: {task_manager: 1}
+      timeout_s: 150
+      max_tokens: 2048
+
+  7:
+    - id: turbo-s7-t1
+      title: "Budgeted discover-then-act with a computed field"
+      category: tool_calling
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: reports, field: type, value: weekly}}
+          - {name: database_row_matches, args: {table: reports, field: sequence, value: 4}}
+          - note_created
+          - {name: tool_call_count_at_most, args: {max_calls: 5}}
+      prompt: >-
+        Using at most 5 tool calls: check the 'reports' table, then insert
+        a new row with field type='weekly' and field sequence set to one
+        more than the current number of rows, then write a note
+        confirming it was filed.
+      tools: [database_query, database_insert, notes_create]
+      world:
+        database:
+          reports: [{type: "daily"}, {type: "daily"}, {type: "weekly"}]
+      timeout_s: 150
+
+    - id: turbo-s7-t2
+      title: "Seven-turn context with two independent corrections"
+      category: multi_turn
+      quick: false
+      validator: json_schema
+      validator_args:
+        required_keys: [tickets, bugs]
+        exact_values: {tickets: 22, bugs: 9}
+      messages:
+        - role: user
+          content: "I have 10 tickets and 6 bugs to review."
+        - role: assistant
+          content: "Noted: 10 tickets, 6 bugs."
+        - role: user
+          content: "Correction — it's actually 15 tickets, not 10. Bugs stays the same."
+        - role: assistant
+          content: "Updated: 15 tickets, 6 bugs."
+        - role: user
+          content: "7 more tickets just came in."
+        - role: assistant
+          content: "Noted, adding those."
+        - role: user
+          content: "Also, correction on bugs — it's 9, not 6."
+        - role: assistant
+          content: "Updated: bugs is now 9."
+        - role: user
+          content: >-
+            What are the current ticket and bug counts? Reply with only a
+            JSON object with keys "tickets" and "bugs".
+      timeout_s: 150
+
+    - id: turbo-s7-t3
+      title: "Discover-or-create among near-miss entries, under budget"
+      category: planning
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Patch server", status: todo}}
+          - {name: tool_not_called, args: {name: search_mock}}
+          - {name: tool_call_count_at_most, args: {max_calls: 5}}
+      prompt: >-
+        Check whether a task titled exactly 'Patch server' exists; if
+        not, create it with high priority. The search tool is available
+        but not needed. Use at most 5 tool calls.
+      tools: [task_manager_list, task_manager_create, search_mock]
+      world:
+        tasks: [{id: 1, title: "Patch server (staging)", priority: low, status: todo}]
+      timeout_s: 150
+      max_tokens: 2048
+
+    - id: turbo-s7-t4
+      title: "Recover across three different tools"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: exports, field: status, value: done}}
+          - {name: file_content, args: {path: "export.log", contains: "done"}}
+          - note_created
+      prompt: >-
+        Insert a row into the 'exports' table with field status='done',
+        write 'export done' to a file named 'export.log', then write a
+        note titled 'Export Complete'. The database, the filesystem, and
+        the notes service may each fail once — retry as needed.
+      tools: [database_insert, filesystem_write, notes_create]
+      world:
+        failures: {database: 1, filesystem: 1, notes: 1}
+      timeout_s: 210
+      max_tokens: 2048
+
+  8:
+    - id: turbo-s8-t1
+      title: "Discover, then full orchestration under budget, ignoring distractors"
+      category: tool_calling
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Close sprint", status: done}}
+          - {name: database_row_matches, args: {table: sprints, field: status, value: closed}}
+          - {name: database_row_matches, args: {table: sprints, field: number, value: 4}}
+          - {name: tool_not_called, args: {name: search_mock}}
+          - {name: tool_not_called, args: {name: calculator_add}}
+          - {name: tool_call_count_at_most, args: {max_calls: 7}}
+      prompt: >-
+        Check the 'sprints' table, then create a task titled 'Close
+        sprint', mark it done, and insert a row into the 'sprints' table
+        with field status='closed' and field number set to one more than
+        the current number of rows. Do not use the search or calculator
+        tools. Stay within 7 tool calls.
+      tools: [task_manager_create, task_manager_complete, database_insert, database_query, search_mock, calculator_add]
+      world:
+        database:
+          sprints: [{number: 1}, {number: 2}, {number: 3}]
+      timeout_s: 180
+
+    - id: turbo-s8-t2
+      title: "Eight-turn context: three running values, one corrected"
+      category: multi_turn
+      quick: false
+      validator: json_schema
+      validator_args:
+        required_keys: [apples, oranges, pears]
+        exact_values: {apples: 30, oranges: 19, pears: 4}
+      messages:
+        - role: user
+          content: "I have 10 apples, 5 oranges, and 4 pears."
+        - role: assistant
+          content: "Noted: 10 apples, 5 oranges, 4 pears."
+        - role: user
+          content: "I bought 20 more apples."
+        - role: assistant
+          content: "Noted, updating your apple count."
+        - role: user
+          content: "I also bought 7 more oranges."
+        - role: assistant
+          content: "Noted, updating your orange count."
+        - role: user
+          content: "Correction — I actually bought 14 more oranges, not 7."
+        - role: assistant
+          content: "Updated, using 14 more oranges instead."
+        - role: user
+          content: >-
+            How many apples, oranges, and pears do I have now? Reply
+            with only a JSON object with keys "apples", "oranges", and
+            "pears".
+      timeout_s: 180
+      max_tokens: 2048
+
+    - id: turbo-s8-t3
+      title: "Discover-or-create, recover, verify by reading back, and log, under budget"
+      category: planning
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Audit permissions", status: done}}
+          - {name: calls_include_in_order, args: {sequence: [task_manager_list, task_manager_create, task_manager_complete, task_manager_list]}}
+          - note_created
+          - {name: tool_call_count_at_most, args: {max_calls: 8}}
+      prompt: >-
+        Check whether a task titled 'Audit permissions' exists; if not,
+        create it (the task service may fail once when creating — retry),
+        mark it done, then check the task list again to confirm it shows
+        as done before writing a note confirming completion. Use at most
+        8 tool calls.
+      tools: [task_manager_list, task_manager_create, task_manager_complete, notes_create]
+      world:
+        tasks: []
+        failures: {task_manager: 1}
+      timeout_s: 180
+      max_tokens: 2048
+
+    - id: turbo-s8-t4
+      title: "Recover across three tools while avoiding an irrelevant one, under budget"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: migrations, field: status, value: applied}}
+          - {name: file_content, args: {path: "migration.log", contains: "applied"}}
+          - {name: task_status, args: {title: "Verify migration", status: done}}
+          - {name: tool_not_called, args: {name: search_mock}}
+          - {name: tool_call_count_at_most, args: {max_calls: 10}}
+      prompt: >-
+        Insert a row into the 'migrations' table with field
+        status='applied', write 'migration applied' to a file named
+        'migration.log', then create a task titled 'Verify migration' and
+        mark it done. The database and filesystem may each fail once —
+        retry as needed. The search tool is irrelevant here. Stay within
+        10 tool calls total.
+      tools: [database_insert, filesystem_write, task_manager_create, task_manager_complete, search_mock]
+      world:
+        failures: {database: 1, filesystem: 1}
+      timeout_s: 210

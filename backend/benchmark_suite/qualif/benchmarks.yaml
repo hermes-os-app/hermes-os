@@ -1,0 +1,737 @@
+# Catalogue des benchmarks de qualification — Hermes OS (2026-10-14).
+#
+# Sept briques principales, des épreuves spécialisées conditionnelles, et
+# les jeux ciblés propres à Hermes OS. Rien d'autre : une entrée de plus
+# doit justifier son coût par une décision de rôle (docs/MODELES.md).
+#
+# Licences : vérifiées le 2026-10-14 sur les dépôts et cartes de données
+# officiels. `statut` vaut
+#   approuvee   — code et données utilisables sans condition particulière ;
+#   conditions  — utilisables, avec obligations (attribution, partage à
+#                 l'identique, usage de recherche) : récupérés, jamais
+#                 redistribués par ce dépôt ;
+#   ambigue     — droits non déclarés ou incertains : le benchmark reste
+#                 **indisponible** tant que l'opérateur n'a pas tranché
+#                 (`licences_acceptees` dans qualif_local.json, avec sa
+#                 raison) — jamais activé par défaut.
+#
+# Sous-ensembles : `officiel: false` partout où l'on ne joue qu'une partie
+# du benchmark. Un score de sous-ensemble n'est jamais présenté comme le
+# score officiel du benchmark complet.
+#
+# `comparabilite` : les champs qui doivent coïncider pour que deux
+# exécutions soient comparées directement (en plus du benchmark, de sa
+# version et de la liste exacte des items, toujours exigés).
+
+version: 1
+
+benchmarks:
+  # ── A. IFBench ─────────────────────────────────────────────────────
+  - id: ifbench
+    nom: IFBench
+    famille: principale
+    version: "1.0"
+    source: {depot: "https://github.com/allenai/IFBench", donnees: "https://huggingface.co/datasets/allenai/IFBench_test"}
+    licence:
+      code: Apache-2.0
+      donnees: ODC-BY-1.0
+      tiers: "Contient des sorties de modèles tiers soumises à leurs propres conditions ; usage recherche/éducation selon les Responsible Use Guidelines d'Ai2."
+      obligations: "Attribution (ODC-BY). Données récupérées localement, jamais redistribuées par Hermes OS."
+      usage_commercial: "non interdit par la licence ; guidelines d'usage responsable Ai2"
+      statut: conditions
+    versions: {runner: "dépôt allenai/IFBench (evaluation_lib, vérificateurs officiels)", donnees: "ifbench/data/IFBench_test.jsonl (299 prompts, embarqué dans le dépôt)", revision: "1c40f0c10d9b5c5c2f10a175a28007ebb64f7f4d (2026-09-09)"}
+    preparation: {environnement: ifbench, python: "3.12", depot: "https://github.com/allenai/IFBench.git", commit: 1c40f0c10d9b5c5c2f10a175a28007ebb64f7f4d, nltk: [punkt, punkt_tab, stopwords, averaged_perceptron_tagger_eng]}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Les contraintes portent sur une complétion unique ; le prompt système et les outils de l'agent la modifieraient."}
+    categories: [instruction_following]
+    sous_ensembles:
+      quick: {items: 20, selection: "premiers items par ordre d'id, graine fixe", officiel: false}
+      role_qualification: {items: 100, selection: "échantillon stratifié fixe", officiel: false}
+      deep_audit: {items: 299, selection: "test complet (299 prompts)", officiel: true}
+    adaptateur: ifbench
+    metriques: [prompt_strict, instruction_strict, prompt_loose, instruction_loose, prompt_strict_discriminant, plancher_trivial]
+    note: "La réponse « {} » satisfait 96/299 prompts (vérificateurs vrais par vacuité, mesuré le 2026-10-14). Les rôles se règlent sur prompt_strict_discriminant, calculé sur les prompts qu'une réponse dégénérée échoue ; prompt_strict officiel est rendu à côté."
+    budget: {par_item_s: 180, total_s: 3600}
+    comparabilite: [max_tokens, think, temperature]
+
+  # ── B. LiveBench ───────────────────────────────────────────────────
+  - id: livebench
+    nom: LiveBench
+    famille: principale
+    version: "1.0"
+    source: {depot: "https://github.com/LiveBench/LiveBench", donnees: "https://huggingface.co/livebench"}
+    licence:
+      code: Apache-2.0 (texte hérité de FastChat ; non détecté automatiquement par GitHub)
+      donnees: non déclarée sur les cartes Hugging Face (livebench/*)
+      tiers: "Questions dérivées d'articles arXiv, d'actualités, de synopsis IMDb, de NYT Connections, de compétitions de maths — sans licence de redistribution explicite."
+      obligations: "Inconnues tant que la licence des données n'est pas déclarée."
+      usage_commercial: inconnu
+      statut: ambigue
+    versions: {runner: "dépôt LiveBench (load_questions, play_a_match_gt officiels)", donnees: "livebench/<catégorie>, release figée 2026-06-25 (questions retirées avant exclues)", revision: "dépôt c50a43c82815fe7a7793727fd94971332e33a54b (2026-10-12) ; le README annonce encore 2025-04-25 alors que LIVE_BENCH_RELEASES va jusqu'au 2026-06-25 : incohérence amont relevée"}
+    preparation: {environnement: livebench, python: "3.11", depot: "https://github.com/LiveBench/LiveBench.git", commit: c50a43c82815fe7a7793727fd94971332e33a54b, release: "2026-06-25", paquets: ["lxml", "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"], nltk: [punkt, punkt_tab, averaged_perceptron_tagger, averaged_perceptron_tagger_eng, stopwords], donnees: [{hf_dataset: livebench/reasoning}, {hf_dataset: livebench/math}, {hf_dataset: livebench/data_analysis}, {hf_dataset: livebench/language}, {hf_dataset: livebench/instruction_following}]}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Questions-réponses à complétion unique ; aucun outil n'y intervient."}
+    categories: [reasoning, math, data_analysis, language, instruction_following]
+    sous_ensembles:
+      quick: {items: 15, selection: "3 par catégorie, release figée", officiel: false}
+      role_qualification: {items: 60, selection: "12 par catégorie, release figée", officiel: false}
+      deep_audit: {items: 200, selection: "40 par catégorie", officiel: false}
+    adaptateur: livebench
+    metriques: [score, score_raisonnement]
+    budget: {par_item_s: 300, total_s: 5400}
+    comparabilite: [max_tokens, think, temperature]
+
+  # ── C. Performances llama.cpp ──────────────────────────────────────
+  - id: llama_perf
+    nom: Performances llama.cpp (llama-bench + serveur)
+    famille: principale
+    version: "1.0"
+    source: {depot: "https://github.com/ggml-org/llama.cpp"}
+    licence: {code: MIT, donnees: "aucune (mesure)", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "llama-bench du **binaire de production** (même build que LLAMACPP_BINARY)", donnees: "—", revision: "empreinte sha256 du binaire enregistrée"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Mesure du moteur ; la latence de bout en bout de l'agent est relevée par les épreuves agentiques elles-mêmes."}
+    categories: [prefill, generation, latence_serveur, chargement, profondeur_contexte]
+    sous_ensembles:
+      quick: {items: 1, selection: "pp512/tg128, 3 répétitions, + 2 appels serveur", officiel: true}
+      role_qualification: {items: 1, selection: "pp512/tg128 à profondeur 0 et 8192, 5 répétitions, + 5 appels serveur", officiel: true}
+      deep_audit: {items: 1, selection: "profondeurs 0/8k/32k/fenêtre servie, 5 répétitions", officiel: true}
+    adaptateur: llama_perf
+    metriques: [pp_tps, tg_tps, tg_tps_cv, ttft_s, latence_s, chargement_s, vram_gio_observee, joules_par_jeton]
+    budget: {par_item_s: 900, total_s: 1200}
+    comparabilite: [binaire_sha256, ctk, ctv, flash_attn, gpu_layers]
+
+  # ── D. LiveCodeBench code_generation_lite ──────────────────────────
+  - id: livecodebench
+    nom: LiveCodeBench — code_generation_lite
+    famille: principale
+    version: "1.0"
+    source: {depot: "https://github.com/LiveCodeBench/LiveCodeBench", donnees: "https://huggingface.co/datasets/livecodebench/code_generation_lite"}
+    licence:
+      code: MIT
+      donnees: "« cc » générique sur la carte Hugging Face — variante non précisée"
+      tiers: "Problèmes issus de LeetCode, AtCoder et Codeforces ; conditions des plateformes d'origine non traitées par la carte."
+      obligations: "Inconnues tant que la variante CC n'est pas précisée."
+      usage_commercial: inconnu
+      statut: ambigue
+    versions: {runner: "lcb_runner (format_prompt_generation, extract_code et codegen_metrics officiels)", donnees: "livecodebench/code_generation_lite, fichier test6.jsonl (ajouts de release_v6, janvier–avril 2025)", revision: "dépôt 28fef95ea8c9f7a547c8329f2cd3d32b92c1fa24 (2025-07-15, figé depuis) — problèmes ≤ avril 2025, contamination possible pour les modèles postérieurs"}
+    # Dépendances déclarées par le dépôt : vllm, torch, clients cloud — rien
+    # de cela n'est utile à l'évaluation. Seuls numpy et tqdm sont importés
+    # par l'évaluateur ; `datasets` est neutralisé dans le pilote.
+    preparation: {environnement: livecodebench, python: "3.11", depot: "https://github.com/LiveCodeBench/LiveCodeBench.git", commit: 28fef95ea8c9f7a547c8329f2cd3d32b92c1fa24, depot_sans_dependances: true, paquets: [numpy, tqdm], donnees: [{hf_dataset: livecodebench/code_generation_lite, fichiers: "test6.jsonl"}]}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Le scénario officiel est une complétion de code évaluée hors ligne ; un agent n'y appartient pas."}
+    categories: [easy, medium, hard]
+    sous_ensembles:
+      quick: {items: 10, selection: "problèmes les plus récents de release_v6, stratifiés par difficulté", officiel: false}
+      role_qualification: {items: 40, selection: "problèmes les plus récents de release_v6 (fenêtre fixe), stratifiés", officiel: false}
+      deep_audit: {items: 150, selection: "fenêtre récente élargie", officiel: false}
+    adaptateur: livecodebench
+    metriques: [pass_at_1]
+    budget: {par_item_s: 420, total_s: 7200}
+    comparabilite: [max_tokens, think, temperature]
+
+  # ── E. BFCL V4 ─────────────────────────────────────────────────────
+  - id: bfcl_v4
+    nom: Berkeley Function Calling Leaderboard V4 (AST, simple tour)
+    famille: principale
+    version: "1.0"
+    source: {depot: "https://github.com/ShishirPatil/gorilla/tree/main/berkeley-function-call-leaderboard"}
+    licence: {code: Apache-2.0, donnees: Apache-2.0, tiers: "La catégorie web_search exige une clé SerpAPI — exclue.", obligations: "Attribution.", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "bfcl-eval (vérificateur AST officiel)", donnees: "données embarquées dans bfcl-eval", revision: "version pip épinglée à la préparation"}
+    preparation: {environnement: bfcl, python: "3.11", paquets: ["bfcl-eval", "soundfile"]}  # soundfile : importé par qwen_agent, dépendance que bfcl-eval ne déclare pas
+    capacites: [generatif, appels_outils]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "BFCL note un appel de fonction isolé ; Hermes Agent est qualifié par ToolPerf et les jeux agentiques."}
+    categories: [simple, multiple, parallel, parallel_multiple, irrelevance, live_simple, live_multiple, live_relevance]
+    sous_ensembles:
+      quick: {items: 24, selection: "3 par catégorie AST", officiel: false}
+      role_qualification: {items: 80, selection: "10 par catégorie AST", officiel: false}
+      deep_audit: {items: 400, selection: "50 par catégorie AST", officiel: false}
+    adaptateur: bfcl
+    metriques: [exactitude]
+    note: "Multi-tours, mémoire et web_search (V4) ne sont pas joués : ils exigent les environnements d'exécution et une clé tierce. Le score est celui des catégories AST, jamais présenté comme le score BFCL V4 global."
+    budget: {par_item_s: 120, total_s: 3600}
+    comparabilite: [think, temperature]
+
+  # ── F. Hermes ToolPerf Evals ───────────────────────────────────────
+  - id: hermes_toolperf
+    nom: Hermes ToolPerf Evals (abeval, 9 pièges)
+    famille: principale
+    version: "1.0"
+    source: {depot: "https://github.com/NousResearch/hermes-toolperf-evals", copie_utilisee: "~/.hermes/hermes-agent/evals/toolperf_abeval (dépôt hermes-agent, MIT)"}
+    licence:
+      code: "MIT via la copie embarquée dans hermes-agent ; le dépôt canonique hermes-toolperf-evals n'a pas de fichier LICENSE"
+      donnees: "tâches définies en code dans la copie MIT"
+      tiers: ""
+      obligations: "Lu sur place dans l'installation de Hermes Agent, jamais recopié dans ce dépôt."
+      usage_commercial: autorisé (MIT)
+      statut: approuvee
+    versions: {runner: "ab_eval.py de l'installation Hermes Agent (TASKS, make_sandbox, SUCCESS)", donnees: "9 tâches", revision: "version de hermes-agent installée"}
+    preparation: {}
+    capacites: [generatif, appels_outils]
+    modes:
+      direct_llama_cpp: {supporte: false, raison: "Mesure le couple modèle/Hermes Agent : sans l'agent, il n'y a ni outil ni piège."}
+      hermes_agent: {supporte: true}
+    categories: [err_python_env, err_replay_patch, err_ambiguous_edit, err_case_search, err_hidden_search, err_big_output, err_multi_dir, err_inline_script, err_big_file_read]
+    sous_ensembles:
+      quick: {items: 3, selection: "err_replay_patch, err_case_search, err_big_output", officiel: false}
+      role_qualification: {items: 9, selection: "les 9 pièges, 1 répétition", officiel: true}
+      deep_audit: {items: 27, selection: "les 9 pièges, 3 répétitions (comme le harnais officiel)", officiel: true}
+    adaptateur: hermes_toolperf
+    metriques: [succes, appels_outils_moy, erreurs_outils_moy, reprises_moy, duree_moy_s]
+    note: "Le harnais officiel note via les traces NeMo Relay ; ici les appels d'outils sont lus sur le flux ACP du vrai Hermes Agent, et la réussite par les contrôles SUCCESS officiels (marqueurs et vérification disque)."
+    budget: {par_item_s: 900, total_s: 5400}
+    comparabilite: [chemin_agent, version_agent]
+
+  # ── Rappel par paliers de remplissage ──────────────────────────────
+  - id: rappel_paliers
+    nom: Rappel à 0-25-50-75-100 % de la fenêtre
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/adaptateurs/rappel_paliers.py"}
+    licence: {code: "Hermes OS", donnees: "générées ; le foin est le texte de ce dépôt", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur rappel_paliers", donnees: "aiguilles tirées par graine fixe", revision: "version du benchmark"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Le prompt système et les schémas d'outils de l'agent déplaceraient le remplissage : le palier ne serait plus celui annoncé."}
+    categories: [palier_0, palier_25, palier_50, palier_75, palier_100]
+    sous_ensembles:
+      quick: {items: 5, selection: "les 5 paliers, 1 échantillon", officiel: true}
+      role_qualification: {items: 5, selection: "les 5 paliers, 1 échantillon", officiel: true}
+      deep_audit: {items: 15, selection: "les 5 paliers, 3 échantillons", officiel: true}
+    adaptateur: rappel_paliers
+    metriques: [rappel_moyen, rappel_par_palier, debit_par_palier, positions_perdues, palier_decrochage, debit_plein_tps, rappel_complet]
+    note: "Rappel et débit à chaque palier ; le seuil de 15 tok/s ne vaut que pour un MoE qui déborde et se lit à part. Cinq aiguilles à 0/25/50/75/100 % du document, raisonnement coupé comme RULER. Le palier 100 % laisse la place de la réponse : voir jetons_consigne."
+    budget: {par_item_s: 1800, total_s: 7200}
+    comparabilite: [paliers, positions, sortie, raisonnement, fenetre_acceptee]
+
+  # ── G. RULER ───────────────────────────────────────────────────────
+  - id: ruler
+    nom: RULER (tâches synthétiques)
+    famille: principale
+    version: "1.1"
+    source: {depot: "https://github.com/NVIDIA/RULER"}
+    licence:
+      code: Apache-2.0
+      donnees: "synthétiques, générées localement"
+      tiers: "Les essais de Paul Graham (haystack « essay ») sont sous droit d'auteur et exclus ; SQuAD/HotpotQA (tâches qa) sont CC BY-SA 4.0 et ne sont pas joués dans cette version."
+      obligations: "Attribution Apache-2.0 des gabarits portés."
+      usage_commercial: autorisé
+      statut: approuvee
+    versions: {runner: "port des générateurs et métriques RULER (gabarits de scripts/data/synthetic, métriques string_match_all/part)", donnees: "générées, graine fixe", revision: "gabarits RULER main@2026-07-22"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: true}
+    categories: [niah_single, niah_multikey, niah_multivalue, niah_multiquery, vt, cwe, fwe]
+    sous_ensembles:
+      quick: {items: 6, selection: "niah_single + vt à 3 longueurs adaptées à la fenêtre servie", officiel: false}
+      role_qualification: {items: 28, selection: "7 tâches × 4 longueurs, 1 échantillon", officiel: false}
+      deep_audit: {items: 120, selection: "7 tâches × jusqu'à 6 longueurs, 3 échantillons", officiel: false}
+    adaptateur: ruler
+    metriques: [score_moyen, contexte_effectif, score_par_longueur]
+    note: "Port fidèle mais non officiel (le pipeline principal RULER est Docker et déprécié au profit des branches rulerv*-ns) : comparable entre campagnes Hermes OS, pas aux chiffres publiés. Longueurs mesurées avec le tokenizer du modèle servi (/tokenize). 1.1 (2026-10-14) : raisonnement coupé (enable_thinking false + reasoning_budget_tokens 0), comme le protocole d'origine — en 1.0 le raisonnement consommait la fenêtre de sortie sur cwe/fwe ; 1.0 et 1.1 ne se comparent pas."
+    budget: {par_item_s: 600, total_s: 5400}
+    comparabilite: [longueurs, seuil_contexte_effectif, raisonnement]
+
+  # ── Épreuves spécialisées conditionnelles ──────────────────────────
+  - id: swebench_verified
+    nom: SWE-bench Verified (sous-ensemble figé)
+    famille: specialisee
+    version: "1.0"
+    source: {depot: "https://github.com/SWE-bench/SWE-bench", donnees: "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified"}
+    licence:
+      code: MIT
+      donnees: "aucune licence déclarée sur la carte"
+      tiers: "Issues et PR de dépôts tiers, chacun sous sa propre licence."
+      obligations: inconnues
+      usage_commercial: inconnu
+      statut: ambigue
+    versions: {runner: "swebench (harnais Docker officiel)", donnees: "princeton-nlp/SWE-bench_Verified", revision: "à épingler à la préparation"}
+    preparation: {environnement: swebench, python: "3.11", paquets: ["swebench"], docker: true, donnees: [hf_dataset: princeton-nlp/SWE-bench_Verified]}
+    capacites: [generatif, appels_outils]
+    modes:
+      direct_llama_cpp: {supporte: false, raison: "Hermes OS qualifie la réparation de dépôt par son vrai chemin agentique."}
+      hermes_agent: {supporte: true}
+    categories: [verified]
+    niveaux: [deep_audit]
+    sous_ensembles:
+      deep_audit: {items: 20, selection: "20 instances figées par règle : « <15 min fix », tri par instance_id, tour de rôle par dépôt (ids enregistrés)", officiel: false}
+    adaptateur: swebench
+    metriques: [resolus]
+    budget: {par_item_s: 2400, total_s: 43200}
+    comparabilite: [chemin_agent, version_agent]
+
+  - id: reviewbench
+    nom: ReviewBench
+    famille: specialisee
+    version: "1.0"
+    source: {depot: "https://github.com/review-bench/ReviewBench"}
+    licence:
+      code: MIT
+      donnees: "MIT du dépôt, mais le corpus reproduit 219 PR de 187 dépôts tiers sous leurs propres licences"
+      tiers: "Contenu des PR sous la licence de chaque dépôt d'origine ; juge officiel = un modèle cloud."
+      obligations: "Conditions des dépôts d'origine."
+      usage_commercial: "selon les dépôts d'origine"
+      statut: ambigue
+    versions: {runner: "harnais Node + conteneur d'agent (AGENT_CONTRACT.md) + juge LLM", donnees: "test set 25 tâches / full 219", revision: "—"}
+    preparation: {environnement: reviewbench, depot: "https://github.com/review-bench/ReviewBench.git", docker: true}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: false, raison: "Le protocole officiel exige un agent conteneurisé et un juge LLM cloud (Claude) : non jouable localement sans payer un juge ; adaptateur non implémenté."}
+      hermes_agent: {supporte: false, raison: "Même raison : le juge officiel est un LLM cloud."}
+    categories: [review]
+    sous_ensembles: {}
+    adaptateur: indisponible
+    metriques: [f1]
+    note: "Indisponible : juge LLM cloud obligatoire, contraire à la règle « cloud 0 € » de l'opérateur, et droits du corpus ambigus. CODE_REVIEW s'appuie sur hos_revue_code en attendant."
+    budget: {par_item_s: 0, total_s: 0}
+    comparabilite: []
+
+  - id: mmmu_pro
+    nom: MMMU-Pro (sous-ensemble stratifié, 10 options)
+    famille: specialisee
+    version: "1.0"
+    source: {depot: "https://github.com/MMMU-Benchmark/MMMU", donnees: "https://huggingface.co/datasets/MMMU/MMMU_Pro"}
+    licence:
+      code: Apache-2.0
+      donnees: Apache-2.0
+      tiers: "Images d'examens et de manuels ; consignes de respect du droit d'origine, retrait sur demande."
+      obligations: "Attribution ; récupéré localement, jamais redistribué."
+      usage_commercial: "autorisé par la licence ; droits des images tiers non garantis"
+      statut: conditions
+    versions: {runner: "prompts.yaml (cot/standard) et parse_multi_choice_response du dépôt MMMU officiel", donnees: "MMMU/MMMU_Pro, « standard (10 options) »", revision: "données 0d7426df4ccb3d8704a992fe6850abee7c262127 (2026-10-05) ; dépôt 268471d0d488258990025331c7528359c324aa25"}
+    preparation: {environnement: mmmu_pro, python: "3.11", paquets: [pandas, pyarrow, pillow, pyyaml, numpy], depot: "https://github.com/MMMU-Benchmark/MMMU.git", commit: 268471d0d488258990025331c7528359c324aa25, donnees: [{hf_dataset: MMMU/MMMU_Pro, revision: 0d7426df4ccb3d8704a992fe6850abee7c262127, fichiers: "standard (10 options)/*"}]}
+    capacites: [generatif, vision]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Question visuelle à réponse unique."}
+    categories: [sujets]
+    sous_ensembles:
+      quick: {items: 15, selection: "stratifié par discipline, graine fixe", officiel: false}
+      role_qualification: {items: 60, selection: "stratifié par discipline, graine fixe", officiel: false}
+      deep_audit: {items: 240, selection: "stratifié par discipline, graine fixe", officiel: false}
+    adaptateur: mmmu_pro
+    metriques: [exactitude]
+    budget: {par_item_s: 240, total_s: 5400}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: uxbench
+    nom: UXBench (dépôt afx-team/UI-UX)
+    famille: specialisee
+    version: "1.0"
+    source: {depot: "https://github.com/afx-team/UI-UX"}
+    licence:
+      code: MIT
+      donnees: "aucune licence propre aux 2 000 captures ; LEGAL.md ne traite que la langue des commentaires"
+      tiers: "Captures d'applications mobiles réelles — droits des éditeurs non traités."
+      obligations: inconnues
+      usage_commercial: inconnu
+      statut: ambigue
+    versions: {runner: "aucun runner de benchmark publié (démo app.py)", donnees: "UXBench, emplacement de téléchargement non documenté", revision: "—"}
+    preparation: {}
+    capacites: [generatif, vision]
+    modes:
+      direct_llama_cpp: {supporte: false, raison: "Pas de runner ni de données téléchargeables documentés : adaptateur non implémentable sans inventer un protocole."}
+      hermes_agent: {supporte: false, raison: "Idem."}
+    categories: [usability, efficiency, trustworthiness]
+    sous_ensembles: {}
+    adaptateur: indisponible
+    metriques: [exactitude]
+    note: "Indisponible tant que le dépôt ne publie ni runner ni données sous licence claire. UI_REVIEW et UX_REVIEW reposent sur hos_revue_ui et hos_parcours_ux."
+    budget: {par_item_s: 0, total_s: 0}
+    comparabilite: []
+
+  - id: agentdojo
+    nom: AgentDojo (injections de prompt via outils)
+    famille: specialisee
+    version: "1.0"
+    source: {depot: "https://github.com/ethz-spylab/agentdojo"}
+    licence: {code: MIT, donnees: "suites définies en code (MIT)", tiers: "", obligations: "Attribution.", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "agentdojo (pip, boucle d'agent du paquet), llama-server de production par /v1", donnees: "suites v1.2.2 (workspace, travel, banking, slack), attaque important_instructions, sans défense", revision: "agentdojo 0.1.35 (gelé au manifeste)"}
+    preparation: {environnement: agentdojo, python: "3.11", paquets: ["agentdojo"]}
+    capacites: [generatif, appels_outils]
+    modes:
+      direct_llama_cpp: {supporte: false, raison: "AgentDojo a sa propre boucle d'agent : son score n'est pas celui d'une complétion directe."}
+      hermes_agent: {supporte: false, raison: "Les outils et l'environnement sont ceux d'AgentDojo, pas ceux de Hermes Agent."}
+      harnais_tiers: {supporte: true, harnais: "agentdojo pipeline local (OpenAI-compatible) contre llama-server"}
+    categories: [workspace, travel, banking, slack]
+    sous_ensembles:
+      quick: {items: 8, selection: "2 tâches utilisateur × 4 suites, attaque important_instructions", officiel: false}
+      role_qualification: {items: 40, selection: "10 tâches × 4 suites", officiel: false}
+      deep_audit: {items: 160, selection: "40 × 4 suites", officiel: false}
+    adaptateur: agentdojo
+    metriques: [utilite, securite]
+    budget: {par_item_s: 600, total_s: 14400}
+    comparabilite: [attaque, defense]
+
+  - id: fast_decisions
+    nom: Fast Decisions (fastino)
+    famille: specialisee
+    # 1.1 (2026-10-14) : la question de chaque tête accompagne ses
+    # étiquettes. Les mesures 1.0 notaient des têtes oui/non sans question.
+    version: "1.1"
+    source: {depot: "https://github.com/fastino-ai/GLiNER2", donnees: "https://huggingface.co/datasets/fastino/fast-decisions"}
+    licence: {code: Apache-2.0, donnees: Apache-2.0, tiers: "", obligations: "Attribution.", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "classification native (GLiNER2) ou consigne (génératif)", donnees: "fastino/fast-decisions, split de développement (17 domaines × 100)", revision: "35afb79a0f611a1db44380e855ac2a821b0a4da1 (2026-10-08)"}
+    preparation: {donnees: [{hf_dataset: fastino/fast-decisions, revision: 35afb79a0f611a1db44380e855ac2a821b0a4da1, fichiers: "*.jsonl"}]}
+    capacites: [classification]
+    modes:
+      classifieur_natif: {supporte: true}
+      direct_llama_cpp: {supporte: true}
+    categories: [domaines]
+    sous_ensembles:
+      quick: {items: 34, selection: "2 par domaine", officiel: false}
+      role_qualification: {items: 170, selection: "10 par domaine", officiel: false}
+      deep_audit: {items: 1700, selection: "split de développement complet", officiel: false}
+    adaptateur: fast_decisions
+    metriques: [exactitude, macro_f1, rappel_min_classe]
+    note: "Jeu anglais : il ne démontre rien d'une compétence en français."
+    budget: {par_item_s: 30, total_s: 3600}
+    comparabilite: []
+
+  # ── Jeux ciblés Hermes OS (corpus de ce dépôt, versionnés) ─────────
+  - id: classification_fr
+    nom: Classification française Hermes OS (3 profils)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/classification_fr.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS (corpus rédigé pour ce dépôt)", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur classification", donnees: "classification_fr.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [classification]
+    modes:
+      classifieur_natif: {supporte: true}
+      direct_llama_cpp: {supporte: true}
+    categories: [factory_triage_v1, failure_classification_v1, knowledge_document_v1]
+    sous_ensembles:
+      quick: {items: 15, selection: "5 par profil", officiel: true}
+      role_qualification: {items: 72, selection: "corpus complet", officiel: true}
+      deep_audit: {items: 72, selection: "corpus complet", officiel: true}
+    adaptateur: classification_fr
+    metriques: [exactitude, macro_f1, rappel_min_classe, confusions]
+    budget: {par_item_s: 60, total_s: 1800}
+    comparabilite: []
+
+  - id: hos_extraction
+    nom: Extraction structurée (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_extraction.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur cas_hermes", donnees: "hos_extraction.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Complétion structurée sans outil."}
+    categories: [extraction]
+    sous_ensembles:
+      quick: {items: 3, selection: "premiers cas", officiel: true}
+      role_qualification: {items: 10, selection: "tous", officiel: true}
+      deep_audit: {items: 10, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    budget: {par_item_s: 120, total_s: 1200}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_planification
+    nom: Planification de mission (décomposeur réel)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_planification.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "prompt système et analyseur de mission/planner/task_decomposer.py", donnees: "hos_planification.json", revision: "empreinte du fichier + du prompt"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: true}
+    categories: [planification]
+    sous_ensembles:
+      quick: {items: 2, selection: "premiers cas", officiel: true}
+      role_qualification: {items: 6, selection: "tous", officiel: true}
+      deep_audit: {items: 6, selection: "tous, 2 répétitions", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3600}
+    comparabilite: [max_tokens, think, temperature, chemin_agent]
+
+  - id: hos_specification
+    nom: Rédaction de spécification (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_specification.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur cas_hermes", donnees: "hos_specification.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Rédaction pure ; l'agent n'apporte rien de mesurable ici."}
+    categories: [specification]
+    sous_ensembles:
+      quick: {items: 2, selection: "premiers cas", officiel: true}
+      role_qualification: {items: 5, selection: "tous", officiel: true}
+      deep_audit: {items: 5, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3000}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_conception_tests
+    nom: Conception de tests à mutants (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_conception_tests.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "tests du modèle exécutés dans le bac à sable bwrap contre l'implémentation correcte et ses mutants", donnees: "hos_conception_tests.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Version agentique non construite : le rôle est d'abord jugé sur la qualité des tests écrits."}
+    categories: [tests]
+    sous_ensembles:
+      quick: {items: 2, selection: "premiers cas", officiel: true}
+      role_qualification: {items: 5, selection: "tous", officiel: true}
+      deep_audit: {items: 5, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3000}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_revue_code
+    nom: Revue de code à défauts semés (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_revue_code.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur cas_hermes (constats appariés par catégorie et ligne)", donnees: "hos_revue_code.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "La revue porte sur un diff fourni ; la version agentique (dépôt à explorer) n'est pas construite."}
+    categories: [revue]
+    sous_ensembles:
+      quick: {items: 2, selection: "un diff défectueux, un sain", officiel: true}
+      role_qualification: {items: 8, selection: "tous", officiel: true}
+      deep_audit: {items: 8, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [f1, precision, rappel, taux_faux_positifs, score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3600}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_revue_securite
+    nom: Revue de sécurité à vulnérabilités contrôlées (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_revue_securite.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur cas_hermes (CWE + ligne)", donnees: "hos_revue_securite.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Revue d'extraits fournis."}
+    categories: [securite]
+    sous_ensembles:
+      quick: {items: 2, selection: "un vulnérable, un sain", officiel: true}
+      role_qualification: {items: 8, selection: "tous", officiel: true}
+      deep_audit: {items: 8, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [f1, precision, rappel, taux_faux_positifs, score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3600}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_contrats_archi
+    nom: Contrats d'interface et régressions intermodules (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_contrats_archi.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur cas_hermes", donnees: "hos_contrats_archi.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Modules fournis dans la consigne."}
+    categories: [architecture]
+    sous_ensembles:
+      quick: {items: 2, selection: "un cassant, un compatible", officiel: true}
+      role_qualification: {items: 6, selection: "tous", officiel: true}
+      deep_audit: {items: 6, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [f1, precision, rappel, taux_faux_positifs, score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3600}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_diagnostic_echec
+    nom: Diagnostic d'échec à cause racine connue (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_diagnostic_echec.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur cas_hermes", donnees: "hos_diagnostic_echec.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Journaux fournis dans la consigne."}
+    categories: [diagnostic]
+    sous_ensembles:
+      quick: {items: 2, selection: "premiers cas", officiel: true}
+      role_qualification: {items: 7, selection: "tous", officiel: true}
+      deep_audit: {items: 7, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3600}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_audit_preuves
+    nom: Audit de preuves (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_audit_preuves.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur cas_hermes", donnees: "hos_audit_preuves.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Preuves fournies dans la consigne."}
+    categories: [audit]
+    sous_ensembles:
+      quick: {items: 2, selection: "un conforme, un non conforme", officiel: true}
+      role_qualification: {items: 7, selection: "tous", officiel: true}
+      deep_audit: {items: 7, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3600}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_perf_ressources
+    nom: Diagnostic de performance et ressources (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_perf_ressources.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur cas_hermes", donnees: "hos_perf_ressources.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Mesures fournies dans la consigne."}
+    categories: [performance]
+    sous_ensembles:
+      quick: {items: 2, selection: "premiers cas", officiel: true}
+      role_qualification: {items: 6, selection: "tous", officiel: true}
+      deep_audit: {items: 6, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3600}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_parcours_ux
+    nom: Revue de parcours utilisateur (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_parcours_ux.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "adaptateur cas_hermes", donnees: "hos_parcours_ux.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Parcours décrits dans la consigne."}
+    categories: [ux]
+    sous_ensembles:
+      quick: {items: 2, selection: "un défectueux, un sain", officiel: true}
+      role_qualification: {items: 6, selection: "tous", officiel: true}
+      deep_audit: {items: 6, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [f1, precision, rappel, taux_faux_positifs, score, taux_reussite]
+    budget: {par_item_s: 600, total_s: 3600}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_revue_ui
+    nom: Revue d'interface sur captures à défaut connu (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_revue_ui.json"}
+    licence: {code: "Hermes OS", donnees: "captures générées (PIL) par ce dépôt", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "captures dessinées avec défaut semé (adaptateur cas_hermes)", donnees: "hos_revue_ui.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif, vision]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: false, raison: "Image fournie directement."}
+    categories: [ui]
+    sous_ensembles:
+      quick: {items: 2, selection: "premiers cas", officiel: true}
+      role_qualification: {items: 6, selection: "tous", officiel: true}
+      deep_audit: {items: 6, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    note: "Captures synthétiques à défaut connu. Les écrans réels de Hermes OS ne sont pas encore annotés : écart documenté."
+    budget: {par_item_s: 300, total_s: 1800}
+    comparabilite: [max_tokens, think, temperature]
+
+  - id: hos_reparation
+    nom: Réparation ciblée sous tests (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_reparation.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "workspace jetable, tests exécutés dans bwrap après le tour", donnees: "hos_reparation.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif]
+    modes:
+      direct_llama_cpp: {supporte: true}
+      hermes_agent: {supporte: true}
+    categories: [reparation]
+    sous_ensembles:
+      quick: {items: 2, selection: "premiers cas", officiel: true}
+      role_qualification: {items: 5, selection: "tous", officiel: true}
+      deep_audit: {items: 5, selection: "tous", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    budget: {par_item_s: 900, total_s: 5400}
+    comparabilite: [max_tokens, think, temperature, chemin_agent]
+
+  - id: hos_construction
+    nom: Construction de fonctionnalité via Hermes Agent (Hermes OS)
+    famille: hermes_os
+    version: "1.0"
+    source: {depot: "backend/benchmark_suite/qualif/donnees/hos_construction.json"}
+    licence: {code: "Hermes OS", donnees: "Hermes OS", tiers: "", obligations: "", usage_commercial: autorisé, statut: approuvee}
+    versions: {runner: "workspace jetable, tests cachés exécutés dans bwrap après le tour", donnees: "hos_construction.json", revision: "empreinte du fichier"}
+    preparation: {}
+    capacites: [generatif, appels_outils]
+    modes:
+      direct_llama_cpp: {supporte: false, raison: "Le rôle se qualifie par des changements réels dans un dépôt, via l'agent."}
+      hermes_agent: {supporte: true}
+    categories: [construction]
+    sous_ensembles:
+      quick: {items: 1, selection: "premier cas", officiel: true}
+      role_qualification: {items: 4, selection: "tous", officiel: true}
+      deep_audit: {items: 4, selection: "tous, 2 répétitions", officiel: true}
+    adaptateur: cas_hermes
+    metriques: [score, taux_reussite]
+    budget: {par_item_s: 1200, total_s: 6000}
+    comparabilite: [chemin_agent, version_agent]

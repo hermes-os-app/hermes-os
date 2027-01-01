@@ -1,0 +1,4 @@
+# Lu par ComfyUI (`--extra-model-paths-config`, passé par packaging/omarchy/hermes-os-comfyui) : les nœuds que
+# Hermes OS fournit, sans rien copier dans l'installation de ComfyUI.
+hermes_os:
+  custom_nodes: noeuds

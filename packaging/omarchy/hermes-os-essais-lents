@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Les tests lents de Hermes OS, une fois par semaine (backend/essais_lents.py).
+set -euo pipefail
+
+SOURCE="$(readlink -f "${BASH_SOURCE[0]}")"
+ROOT="${HERMES_OS_ROOT:-$(cd "$(dirname "$SOURCE")/../.." && pwd)}"
+cd "$ROOT"
+exec "${HERMES_PYTHON:-$ROOT/.venv/bin/python}" -m backend.essais_lents "$@"

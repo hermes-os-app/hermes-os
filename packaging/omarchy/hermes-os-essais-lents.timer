@@ -1,0 +1,11 @@
+# Activé depuis la Garde (backend/essais_lents.py), jamais par l'installation.
+[Unit]
+Description=Hermes OS : tests lents, chaque semaine
+
+[Timer]
+OnCalendar=Sun *-*-* 03:15:00
+# Pas de rattrapage : un passage manqué la nuit partirait au démarrage, pendant que l'opérateur travaille.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,685 @@
+# REASONING battery — Hermes Benchmark Suite.
+#
+# Mathematics, logic, constraints, science reasoning, and adversarial/
+# composite problems. The project's rule: measure the verifiable result,
+# never the length of the reasoning — every validator here (symbolic_expr,
+# numeric_tolerance, exact_match, choice, set_match) reads only the final
+# answer line, ignoring everything before it. Every prompt asks for a
+# final line starting "Answer:" so that scan reliably finds it.
+#
+# Difficulty rises through structure: S1-2 single-step, S3-4 two-step,
+# S5-6 multi-step/multi-variable, S7-8 composite (two categories chained)
+# and adversarial (a common wrong shortcut is tempting). All scenarios
+# and numbers below are invented for this battery.
+#
+# S5-S8 went through two hardening rounds (2026-09-25): round 1 raised
+# structural complexity but still scored a live 32/32 for gpt-oss-20b-128k
+# and qwen3.8-27b-iq3s-64k; round 2 (current) adds larger grids (6 entities,
+# up from 4-5), exact large-number arithmetic as the dominant difficulty
+# on at least one task per step, and compounding multi-part answers
+# (exact_match against a fixed "X, Y" format) that require every
+# sub-part correct at once, not partial credit.
+
+steps:
+  1:
+    - id: reas-s1-t1
+      title: "Single-step arithmetic"
+      category: mathematics
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        expected: 156
+        tolerance: 0.001
+      prompt: >-
+        A crate holds 13 boxes, each containing 12 widgets. How many
+        widgets in total? End your response with a line starting
+        "Answer:" followed only by the final number.
+      timeout_s: 60
+
+    - id: reas-s1-t2
+      title: "Simple syllogism"
+      category: logic
+      quick: false
+      validator: choice
+      validator_args:
+        accepted: ["yes"]
+      prompt: >-
+        All Zamir tools are made of steel. This wrench is a Zamir tool.
+        Is the wrench made of steel? End your response with a line
+        starting "Answer:" followed only by "yes" or "no".
+      timeout_s: 60
+
+    - id: reas-s1-t3
+      title: "Single constraint check"
+      category: constraints
+      quick: false
+      validator: choice
+      validator_args:
+        accepted: ["yes"]
+      prompt: >-
+        A meeting room can seat at most 12 people. 9 people want to use
+        it. Can they all fit? End your response with a line starting
+        "Answer:" followed only by "yes" or "no".
+      timeout_s: 60
+
+    - id: reas-s1-t4
+      title: "Single-formula physics"
+      category: science
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 20
+        tolerance: 0.01
+      prompt: >-
+        Speed equals distance divided by time. A car travels 100
+        kilometers in 5 hours. What is its speed in km/h? End your
+        response with a line starting "Answer:" followed only by the
+        number.
+      timeout_s: 60
+
+  2:
+    - id: reas-s2-t1
+      title: "Two-step arithmetic"
+      category: mathematics
+      quick: true
+      validator: symbolic_expr
+      validator_args:
+        expected: "37"
+      prompt: >-
+        Start with 50. Subtract 18, then add 5. What is the result? End
+        your response with a line starting "Answer:" followed only by
+        the number.
+      timeout_s: 60
+
+    - id: reas-s2-t2
+      title: "Contrapositive"
+      category: logic
+      quick: false
+      validator: choice
+      validator_args:
+        accepted: ["no"]
+      prompt: >-
+        Every Halvorsen engine that overheats has a faulty coolant
+        pump. Engine E-9 does not have a faulty coolant pump. Did
+        engine E-9 overheat? End your response with a line starting
+        "Answer:" followed only by "yes" or "no".
+      timeout_s: 60
+
+    - id: reas-s2-t3
+      title: "Two-condition constraint"
+      category: constraints
+      quick: false
+      validator: choice
+      validator_args:
+        accepted: ["no"]
+      prompt: >-
+        A parking permit is valid only if the vehicle is registered AND
+        the fee is paid. Car A is registered but the fee is unpaid. Is
+        Car A's permit valid? End your response with a line starting
+        "Answer:" followed only by "yes" or "no".
+      timeout_s: 60
+
+    - id: reas-s2-t4
+      title: "Unit conversion"
+      category: science
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 2500
+        tolerance: 1
+      prompt: >-
+        Density equals mass divided by volume. An object has a mass of
+        5000 grams and a volume of 2 liters. What is its density in
+        grams per liter? End your response with a line starting
+        "Answer:" followed only by the number.
+      timeout_s: 60
+
+  3:
+    - id: reas-s3-t1
+      title: "Percentage word problem"
+      category: mathematics
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        expected: 65
+        tolerance: 0.5
+      prompt: >-
+        A shop had 80 items in stock. It sold 15% of them on Monday and
+        another 3 items on Tuesday. How many items remain? End your
+        response with a line starting "Answer:" followed only by the
+        number.
+      timeout_s: 90
+
+    - id: reas-s3-t2
+      title: "Who owns what (2 clues)"
+      category: logic
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Mira"
+      prompt: >-
+        Three people — Mira, Tobin, and Ines — each own exactly one pet:
+        a cat, a dog, or a bird. Tobin does not own the cat or the dog.
+        Ines owns the dog. Who owns the cat? End your response with a
+        line starting "Answer:" followed only by the name.
+      timeout_s: 90
+
+    - id: reas-s3-t3
+      title: "Three-slot scheduling"
+      category: constraints
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Wednesday"
+      prompt: >-
+        A workshop must be held on a weekday. It cannot be Monday
+        (room booked) or Tuesday (instructor unavailable). It also
+        cannot be Thursday or Friday (both are holidays). Which weekday
+        can it be held on? End your response with a line starting
+        "Answer:" followed only by the day's name.
+      timeout_s: 90
+
+    - id: reas-s3-t4
+      title: "Two-step conversion"
+      category: science
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 310.15
+        tolerance: 0.1
+      prompt: >-
+        To convert Celsius to Kelvin, add 273.15. A sample is measured
+        at 37 degrees Celsius. What is that temperature in Kelvin? End
+        your response with a line starting "Answer:" followed only by
+        the number.
+      timeout_s: 90
+
+  4:
+    - id: reas-s4-t1
+      title: "Combined rate problem"
+      category: mathematics
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        expected: 6
+        tolerance: 0.01
+      prompt: >-
+        Pipe A fills a tank in 10 hours alone. Pipe B fills the same
+        tank in 15 hours alone. If both pipes run together, how many
+        hours does it take to fill the tank? Give a decimal rounded to
+        the nearest whole hour if needed, but here the exact answer is a
+        whole number. End your response with a line starting "Answer:"
+        followed only by the number.
+      timeout_s: 90
+
+    - id: reas-s4-t2
+      title: "Truth-teller and liar"
+      category: logic
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Rin"
+      prompt: >-
+        On an island, every person either always tells the truth or
+        always lies. You meet Kade and Rin. Kade says "Rin always
+        lies." Rin says "Exactly one of us always tells the truth."
+        Given both statements are consistent with the island's rule,
+        who is the truth-teller? End your response with a line starting
+        "Answer:" followed only by the name.
+      timeout_s: 90
+
+    - id: reas-s4-t3
+      title: "Resource allocation with a hard cap"
+      category: constraints
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 4
+        tolerance: 0.001
+      prompt: >-
+        A server can run at most 10 jobs at once, each job using exactly
+        2 CPU cores, out of 20 total cores available on the machine. If
+        6 jobs are already running, how many more jobs can be started
+        before hitting either limit (the 10-job cap or the 20-core
+        cap)? End your response with a line starting "Answer:" followed
+        only by the number.
+      timeout_s: 90
+
+    - id: reas-s4-t4
+      title: "Chained unit conversion"
+      category: science
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 72
+        tolerance: 0.5
+      prompt: >-
+        Speed equals distance divided by time. An object travels 1000
+        meters in 50 seconds. Convert that speed to kilometers per hour
+        (1 km = 1000 m, 1 hour = 3600 seconds). End your response with a
+        line starting "Answer:" followed only by the number.
+      timeout_s: 90
+
+  5:
+    # Round 2 (2026-09-25): round 1's S5-S8 still scored a literal 32/32
+    # for both gpt-oss-20b-128k and qwen3.8-27b-iq3s-64k in a live, correctly-
+    # routed Full calibration run (VRAM-confirmed real models, not the
+    # earlier stale-process bug). Structural complexity alone (more
+    # clues, longer chains) has a ceiling for these two models — this
+    # pass adds the axes that were still untested: larger grids (6-8
+    # entities), exact large-number arithmetic, and compounding
+    # multi-part answers that require every sub-part correct at once.
+    - id: reas-s5-t1
+      title: "Three-category inventory with a hard cap (self-verification)"
+      category: mathematics
+      quick: true
+      validator: exact_match
+      validator_args:
+        expected: "3160, yes"
+      prompt: >-
+        A warehouse manager tracks three product categories. Category
+        A starts at 1200 units, gains 340 units, then loses 15% of its
+        NEW total (after the gain). Category B starts at 950 units,
+        loses 22% of its total, then gains 210 units. Category C
+        starts at 680 units and must never exceed a hard cap of 900
+        units in storage at any point — if a change would push it
+        above 900, only enough of that change is actually applied to
+        reach exactly 900, and the rest is rejected; Category C then
+        gains 280 units. After all three categories' changes are
+        applied, report (1) the combined total across all three
+        categories, and (2) whether Category C's cap was triggered.
+        Verify your combined total by re-adding the three final
+        category values separately before answering. End your
+        response with a line starting "Answer:" followed by the total
+        as a plain integer, then a comma and a space, then "yes" or
+        "no" for whether the cap triggered. Example format: "Answer:
+        1000, no".
+      timeout_s: 150
+      max_tokens: 4096
+
+    # Round 3 (Phase 2 durcissement contrôlé): the entire S5-S8 tier
+    # scored disc=0.00 between gpt-oss-20b-128k and qwen3.8-27b-iq3s-64k on 14
+    # of 16 tasks after two prior hardening rounds — structural scaling
+    # alone (bigger grids, bigger numbers) had hit its ceiling for these
+    # two models. This round targets techniques named in the mission but
+    # not yet used anywhere in this file: a self-verification requirement
+    # (this task), genuine underdetermination where "cannot be
+    # determined" is the objectively correct, brute-force-verified answer
+    # (reas-s5-t3, reas-s7-t1), and a strengthened false-intuition trap
+    # with a stated wrong shortcut a careless solver would land on
+    # (reas-s6-t1). Kept unchanged: the Bayesian (reas-s7-t2) and
+    # Simpson's-paradox (reas-s8-t2) adversarial tasks from round 1, the
+    # strong logic grids that remain legitimate frontier difficulty even
+    # though these two specific models clear them, and reas-s6-t3/
+    # reas-s8-t4 (each timed out for one model with zero telemetry
+    # produced — a stalled call, not a content problem; both were solved
+    # cleanly and quickly by the other model, confirming the task itself
+    # is fine).
+
+    - id: reas-s5-t2
+      title: "Six engineers, six projects (indirect + tiebreak clues)"
+      category: logic
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Hana"
+      prompt: >-
+        Six engineers — Farah, Garrett, Hana, Ilya, Jonas, and Keiko —
+        each lead exactly one project: Atlas, Borealis, Cascade,
+        Delta, Ember, or Falcon. Farah does not lead Atlas or Cascade.
+        Garrett does not lead Cascade or Atlas. In alphabetical order
+        the six project names are Atlas, Borealis, Cascade, Delta,
+        Ember, Falcon — Hana's project is the one immediately after
+        Garrett's project in that alphabetical order. Ilya does not
+        lead Delta. Jonas leads either Ember or Falcon. Keiko leads
+        whichever of Ember/Falcon Jonas does NOT lead. Jonas's project
+        name comes alphabetically before Keiko's project name. Who
+        leads Cascade? End your response with a line starting
+        "Answer:" followed only by the name.
+      timeout_s: 180
+
+    - id: reas-s5-t3
+      title: "Ordered shipping rules with an unstated fact (underdetermined)"
+      category: constraints
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "cannot be determined"
+      prompt: >-
+        A shipping policy applies exactly one of these rules to an
+        order — evaluated in order, and the FIRST rule that matches is
+        used, even if a later rule would also match: Rule 1: orders
+        over $500 get free shipping. Rule 2: orders over $200 AND
+        placed by a Prime member get free shipping. Rule 3: orders
+        over $100 get a flat $5 shipping fee (not free). Rule 4
+        (applies only if no earlier rule matched): a flat $12 shipping
+        fee. A customer places a $250 order. Whether this customer
+        holds a Prime membership was not recorded anywhere in the
+        order data. Is it possible to determine, from the information
+        given, whether shipping is free for this order? Work through
+        what happens under each possible membership status before
+        answering. End your response with a line starting "Answer:"
+        followed only by "cannot be determined" if the two possible
+        membership statuses lead to different outcomes for whether
+        shipping is free, or by "yes, N" / "no, N" (N = the fee in
+        dollars) if the outcome is actually the same either way.
+      timeout_s: 150
+
+    - id: reas-s5-t4
+      title: "Average-velocity distance, converted (with a caveat trap)"
+      category: science
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 0.055
+        tolerance: 0.003
+      prompt: >-
+        A cyclist speeds up from 3 m/s to 19 m/s over 5 seconds at a
+        constant rate. The reported speed values already fully account
+        for wind resistance, so no further adjustment for wind is
+        needed. Average velocity equals (initial + final) / 2.
+        Distance covered equals average velocity times time. Compute
+        the distance covered, then convert it to kilometers (1 km =
+        1000 m). Report the distance in kilometers. End your response
+        with a line starting "Answer:" followed only by the number.
+      timeout_s: 150
+
+  6:
+    - id: reas-s6-t1
+      title: "Large-number four-stage compounding (not a simple sum)"
+      category: mathematics
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        expected: 92695.04
+        tolerance: 1
+      prompt: >-
+        An investment of $84000 first rises by 18%, then falls by 8%
+        from its new (higher) value, then rises by 7% from that latest
+        value, then falls by 5% from that newest value. Each change
+        applies to the CURRENT value at that point, not the original
+        $84000. What is the final value, in dollars, rounded to the
+        nearest cent? End your response with a line starting "Answer:"
+        followed only by the number.
+      timeout_s: 210
+
+    - id: reas-s6-t2
+      title: "Six-person seating (relative, parity, and adjacency clues)"
+      category: logic
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Ravi"
+      prompt: >-
+        Six friends — Ravi, Sana, Tomas, Uma, Vik, and Wren — sit in a
+        row of six numbered seats 1 to 6, left to right. There are
+        exactly two people seated between Sana and Vik. Ravi sits
+        immediately to the right of Uma. Vik sits immediately to the
+        left of Uma. Vik sits in an odd-numbered seat. Uma sits
+        somewhere to the left of Tomas. Wren sits immediately to the
+        right of Tomas. Who sits in seat 3? End your response with a
+        line starting "Answer:" followed only by the name.
+      timeout_s: 210
+
+    - id: reas-s6-t3
+      title: "Four meetings, room and time (two linked grids, multi-part)"
+      category: constraints
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Delta, 9am"
+      prompt: >-
+        Four meetings — Budget Review, Design Sync, Hiring Panel, and
+        Vendor Call — must each be assigned to one of four rooms
+        (Alpha, Beta, Gamma, Delta) and one of four time slots (9am,
+        11am, 1pm, 3pm), with no room or time slot reused. Budget
+        Review is not in Alpha. Design Sync is at 11am. Hiring Panel
+        is not at 9am. Gamma is only available at 3pm (whichever
+        meeting is in Gamma must be at 3pm). Beta is not available at
+        11am. Vendor Call is not at 1pm. Vendor Call is not in Delta.
+        Whichever meeting is in Delta is at 9am. Which room and time
+        is Budget Review held in? End your response with a line
+        starting "Answer:" followed by the room, then a comma and a
+        space, then the time. Example format: "Answer: Alpha, 9am".
+      timeout_s: 210
+      max_tokens: 4096
+
+    - id: reas-s6-t4
+      title: "Two-leg delayed-start pursuit (domain-check trap)"
+      category: science
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 5.8
+        tolerance: 0.05
+      prompt: >-
+        Runner A leaves a starting point at a constant 4 m/s. Runner B
+        leaves the SAME starting point, in the same direction, but
+        starts exactly 3 seconds after Runner A. Runner B runs at 6
+        m/s for the first 2 seconds of B's OWN run, then speeds up to
+        a constant 14 m/s for the rest of the pursuit. The track is 3
+        meters wide (not relevant to this calculation). How many
+        seconds after Runner A starts does Runner B catch up to Runner
+        A? (Check carefully whether the catch-up happens while B is
+        still at B's first speed, or only after B has sped up — do not
+        assume it happens during the first leg.) End your response
+        with a line starting "Answer:" followed only by the number.
+      timeout_s: 210
+
+  7:
+    - id: reas-s7-t1
+      title: "Composite: six-way chained bids, name highest + 2nd-lowest"
+      category: composite
+      quick: true
+      validator: exact_match
+      validator_args:
+        expected: "Contractor W, 9619"
+      prompt: >-
+        Six contractors bid on a renovation. Contractor X bid $15000.
+        Contractor W's bid is $3200 more than Contractor X's bid.
+        Contractor Y's bid is 18% less than Contractor W's bid.
+        Contractor Z's bid is the average of Contractor X's and
+        Contractor Y's bids. Contractor U's bid is the difference
+        between Contractor W's and Contractor Y's bids. Contractor
+        V's bid is $500 more than the average of Contractor U's and
+        Contractor Z's bids. First determine all six bid amounts, then
+        report which contractor has the HIGHEST bid, and separately
+        the SECOND-LOWEST bid amount in dollars (rounded to the
+        nearest dollar). End your response with a line starting
+        "Answer:" followed by the highest bidder's name, then a comma
+        and a space, then the second-lowest amount as a plain integer.
+        Example format: "Answer: Contractor X, 12345".
+      timeout_s: 210
+
+    - id: reas-s7-t2
+      title: "Adversarial: two sequential Bayesian updates"
+      category: adversarial
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 83.0
+        tolerance: 0.7
+      prompt: >-
+        In a population, 3% of people have a certain condition. A
+        screening test has 88% sensitivity (correctly flags 88% of
+        people who truly have the condition) and 93% specificity
+        (correctly clears 93% of people who don't have it). A random
+        person takes the test and gets a POSITIVE result. Using Bayes'
+        theorem, compute the updated probability that they have the
+        condition. Then, treating that updated probability as the new
+        prior, this same person takes the SAME test a second time,
+        independently, and gets ANOTHER positive result. Using Bayes'
+        theorem again with the updated prior, compute the probability
+        that they have the condition after both positive results. As a
+        percentage rounded to one decimal place, what is the
+        probability after BOTH tests (not just the first)? End your
+        response with a line starting "Answer:" followed only by the
+        number (e.g. "37.2").
+      timeout_s: 210
+
+    - id: reas-s7-t3
+      title: "Six analysts, market and city (two linked attributes)"
+      category: logic
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Quinn"
+      prompt: >-
+        Six analysts — Noor, Omar, Petra, Quinn, Rosa, and Sam — each
+        cover exactly one market: Bonds, Commodities, Currencies,
+        Equities, Derivatives, or Real Estate, and each is based in
+        exactly one city: Austin, Boston, Chicago, Denver, Erie, or
+        Fargo. Omar covers Currencies. Rosa covers Derivatives. Petra
+        does not cover Equities or Bonds. Sam covers Real Estate. The
+        Equities analyst is based in Chicago. The Bonds analyst is
+        based in Erie. The Commodities analyst is based in Boston.
+        Noor is not based in Austin or Boston. Omar is based in
+        Denver. Quinn is not based in Chicago. Sam is based in Fargo.
+        Who covers Bonds? End your response with a line starting
+        "Answer:" followed only by the name.
+      timeout_s: 240
+
+    - id: reas-s7-t4
+      title: "Energy chain with a friction loss and a unit conversion"
+      category: composite
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        expected: 230.8
+        tolerance: 1.5
+      prompt: >-
+        A pump lifts 65 kg of water to a height of 11 meters through a
+        pipe with a 5 cm diameter (the pipe diameter is not needed for
+        this calculation), using g = 9.8 m/s^2. Potential energy
+        gained equals mass times g times height. Because of mechanical
+        losses, only 88% of that potential energy is actually
+        transferred into the kinetic energy of a separate 3 kg cart
+        starting from rest (kinetic energy = 0.5 * mass * velocity^2).
+        First compute the potential energy in joules, then the energy
+        actually transferred, then the cart's resulting velocity in
+        m/s, then convert that velocity to km/h (1 m/s = 3.6 km/h).
+        Report the final velocity in km/h, rounded to one decimal
+        place. End your response with a line starting "Answer:"
+        followed only by the number.
+      timeout_s: 210
+
+  8:
+    - id: reas-s8-t1
+      title: "Composite: six vendors, layered disqualification (multi-part)"
+      category: composite
+      quick: true
+      validator: exact_match
+      validator_args:
+        expected: "Vendor E, 10100"
+      prompt: >-
+        Six vendors bid on a contract. Vendor A: $8000, but submitted
+        3 days after the deadline — automatically disqualified unless
+        the vendor holds a pre-approved extension (Vendor A does not
+        hold one). Vendor B: $10500, fully certified, submitted on
+        time. Vendor C: $7200, but lacks the required safety
+        certification — disqualified. Vendor D: $9200 base bid, fully
+        certified and on time, but a mandatory 12% rush fee applies
+        because the project timeline is expedited. Vendor E: $10100,
+        fully certified, submitted on time, and also holds a
+        pre-approved extension (which does not matter here since it
+        submitted on time). Vendor F: $6800, fully certified and on
+        time, but is missing a required insurance document —
+        disqualified. Among the vendors that are NOT disqualified,
+        which one has the lowest EFFECTIVE bid (including any
+        mandatory fees, rounded to the nearest dollar), and what is
+        that effective bid amount? End your response with a line
+        starting "Answer:" followed by the vendor's name, then a comma
+        and a space, then the amount as a plain integer. Example
+        format: "Answer: Vendor A, 12345".
+      timeout_s: 240
+
+    - id: reas-s8-t2
+      title: "Adversarial: Simpson's paradox, yes/no plus raw-count gap"
+      category: adversarial
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "no, Arts"
+      prompt: >-
+        A university has exactly two departments, Engineering and
+        Arts. In Engineering, 100 men and 400 women apply; men are
+        admitted at 30% and women at 35% (women HIGHER). In Arts, 400
+        men and 100 women apply; men are admitted at 90% and women at
+        92% (women HIGHER too). Someone claims the resulting OVERALL
+        admission rates (combining both departments) prove the process
+        is biased against women within departments, since women have
+        the higher rate in EVERY individual department. First: is it
+        valid to conclude from the overall combined rates that the
+        process is biased against women within departments (yes or
+        no)? Second: compute the actual number of admitted men and
+        admitted women in EACH department (round each to the nearest
+        whole person), then report which single department
+        (Engineering or Arts) has the larger absolute GAP between the
+        number of women admitted and the number of men admitted (by
+        raw headcount, not by rate). End your response with a line
+        starting "Answer:" followed by "yes" or "no", then a comma and
+        a space, then the department name with the larger raw-count
+        gap. Example format: "Answer: no, Engineering".
+      timeout_s: 240
+      max_tokens: 4096
+
+    - id: reas-s8-t3
+      title: "Six houses, four linked attributes"
+      category: logic
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Bella"
+      prompt: >-
+        Six neighbors — Arun, Bella, Caleb, Dana, Ezra, and Finn — live
+        in six houses numbered 1 to 6 left to right, each has exactly
+        one pet (Cat, Dog, Fish, Bird, Turtle, Hamster), drinks exactly
+        one beverage (Tea, Coffee, Juice, Water, Soda, Cocoa), and
+        paints their house exactly one color (Red, Blue, Green,
+        Yellow, White, Gray); no two neighbors share a house number,
+        pet, beverage, or color. Arun lives in house 1. Ezra lives
+        immediately to the left of Caleb. Finn lives in house 6. Dana
+        owns the Bird. Bella lives immediately to the right of the
+        Turtle owner. The Dog owner lives in house 5. The Cat owner
+        does not live in house 1. Finn owns the Hamster. Caleb drinks
+        Coffee. The Fish owner drinks Juice. The person in house 3
+        drinks Water. The Tea drinker lives immediately to the right
+        of Dana. Finn drinks Cocoa. Arun's house is Red. The Fish
+        owner's house is Green. The house in position 6 is Gray.
+        Ezra's house color comes alphabetically before Dana's house
+        color. Caleb's house is not Blue. Dana's house is not Yellow.
+        Who owns the Fish? End your response with a line starting
+        "Answer:" followed only by the name.
+      timeout_s: 270
+      max_tokens: 4096
+
+    - id: reas-s8-t4
+      title: "Full composite: filter six trucks, then balance-split"
+      category: composite
+      quick: false
+      validator: exact_match
+      validator_args:
+        expected: "Truck2, Truck3, 465"
+      prompt: >-
+        A delivery company has six trucks: Truck1 (capacity 900 kg,
+        currently loaded 900 kg — full). Truck2 (capacity 700 kg,
+        currently loaded 380 kg). Truck3 (capacity 650 kg, currently
+        loaded 210 kg). Truck4 (capacity 600 kg, currently loaded 540
+        kg, but is scheduled for maintenance and cannot take on any
+        new cargo regardless of its spare capacity). Truck5 (capacity
+        500 kg, currently loaded 300 kg). Truck6 (capacity 800 kg,
+        currently loaded 750 kg). A new shipment of 340 kg must be
+        split between exactly two trucks that (a) have at least 100 kg
+        of spare capacity AND (b) are not scheduled for maintenance.
+        First identify which two trucks qualify, then assign the
+        shipment between exactly those two so they end up as close to
+        equally loaded as possible (by final weight, not remaining
+        capacity), using only whole kilograms and staying within each
+        truck's own capacity. End your response with a line starting
+        "Answer:" followed by the two qualifying trucks' names in
+        numerical order, then a comma and a space, then the resulting
+        weight (in kg) on whichever ends up with the SMALLER final
+        load (if the split is an exact tie, report that shared
+        weight). Example format: "Answer: Truck1, Truck2, 400".
+      timeout_s: 240
+      max_tokens: 4096

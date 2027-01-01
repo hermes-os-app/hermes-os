@@ -1,0 +1,14 @@
+[Unit]
+Description=Hermes Agent dashboard for Hermes OS
+After=hermes-os-backend.service
+Wants=hermes-os-backend.service
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=%h/.local/bin/hermes-agent-dashboard
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

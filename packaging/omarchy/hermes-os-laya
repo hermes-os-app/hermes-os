@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Laya System 1 (routage) — tourne dans SON venv, jamais dans .venv de
+# Hermes OS (règle d'isolation de CLAUDE.md, leçon HOS-103). Le venv se
+# crée avec install-laya.sh ; sans lui ce service s'arrête et le routage
+# retombe sur ses règles déterministes.
+set -euo pipefail
+
+ROOT="${HERMES_OS_ROOT:?HERMES_OS_ROOT non défini — lancer packaging/omarchy/install.sh}"
+PYTHON="${HERMES_LAYA_PYTHON:-$HOME/.local/share/hermes-os/laya-venv/bin/python}"
+
+if [[ ! -x "$PYTHON" ]]; then
+  echo "Hermes OS Laya: interpréteur absent ($PYTHON) — lancer packaging/omarchy/install-laya.sh" >&2
+  exit 1
+fi
+exec "$PYTHON" "$ROOT/backend/integrations/laya/serveur.py"

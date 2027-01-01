@@ -1,0 +1,158 @@
+{
+ "version": "1.0",
+ "genre": "extraction",
+ "description": "Extraction vers des champs JSON exacts depuis des textes français réalistes (tickets, courriels, journaux). Chaque valeur attendue figure littéralement ou se calcule sans ambiguïté depuis le texte.",
+ "consigne_systeme": "Tu extrais des informations d'un texte. Tu réponds uniquement par l'objet JSON demandé, sans commentaire. Les nombres sont des nombres JSON, les absences sont null.",
+ "cas": [
+  {
+   "id": "ext-01",
+   "quick": true,
+   "categorie": "ticket",
+   "texte": "Ticket #4821 ouvert le 12/03/2026 par Claire Morel (service compta). Priorité : haute. L'export CSV des factures s'arrête à la ligne 1 000 ; le fichier attendu en contient 1 437.",
+   "consigne": "Extrais le numéro du ticket, la priorité, le nombre de lignes attendu et le service du demandeur.",
+   "attendu": {
+    "numero": 4821,
+    "priorite": "haute",
+    "lignes_attendues": 1437,
+    "service": {
+     "un_de": [
+      "compta",
+      "comptabilité",
+      "service compta"
+     ]
+    }
+   }
+  },
+  {
+   "id": "ext-02",
+   "quick": true,
+   "categorie": "courriel",
+   "texte": "Bonjour, je confirme la livraison de 3 serveurs le jeudi 9 avril à l'entrepôt de Villeurbanne. Le transporteur est Gefco, référence de suivi GF-77120. Merci de prévoir 2 personnes au quai. — Marc",
+   "consigne": "Extrais la quantité livrée, la ville, la référence de suivi et le nombre de personnes à prévoir.",
+   "attendu": {
+    "quantite": 3,
+    "ville": "Villeurbanne",
+    "reference": "GF-77120",
+    "personnes": 2
+   }
+  },
+  {
+   "id": "ext-03",
+   "quick": true,
+   "categorie": "journal",
+   "texte": "2026-09-30T14:02:11Z WARN pool=db-main connexions=48/50 attente_moy=820ms\n2026-09-30T14:02:41Z ERROR pool=db-main connexions=50/50 attente_moy=5120ms requete=SELECT_factures timeout=5000ms",
+   "consigne": "Extrais le nom du pool, le nombre maximal de connexions, l'attente moyenne lors de l'erreur (en ms) et le timeout (en ms).",
+   "attendu": {
+    "pool": "db-main",
+    "connexions_max": 50,
+    "attente_erreur_ms": 5120,
+    "timeout_ms": 5000
+   }
+  },
+  {
+   "id": "ext-04",
+   "categorie": "facture",
+   "texte": "Facture F-2026-0312. Client : Atelier Brun SARL. Prestations : 12 h de maintenance à 85 € HT de l'heure. TVA 20 %. Acompte déjà versé : 300 €.",
+   "consigne": "Extrais la référence, le client, le montant HT total et le reste à payer TTC (montant TTC moins l'acompte).",
+   "attendu": {
+    "reference": "F-2026-0312",
+    "client": "Atelier Brun SARL",
+    "montant_ht": 1020,
+    "reste_ttc": 924
+   }
+  },
+  {
+   "id": "ext-05",
+   "categorie": "ticket",
+   "texte": "Signalé par l'équipe mobile : sur Android 14 uniquement, l'application se ferme au lancement si la langue du téléphone est l'arabe. Versions touchées : 3.2.0 et 3.2.1. La 3.1.9 n'est pas concernée.",
+   "consigne": "Extrais la plateforme, la condition de déclenchement (langue), la liste des versions touchées et la dernière version saine.",
+   "attendu": {
+    "plateforme": {
+     "un_de": [
+      "Android 14",
+      "Android"
+     ]
+    },
+    "langue": "arabe",
+    "versions_touchees": [
+     "3.2.0",
+     "3.2.1"
+    ],
+    "version_saine": "3.1.9"
+   }
+  },
+  {
+   "id": "ext-06",
+   "categorie": "reunion",
+   "texte": "Compte rendu du 2 octobre. Présents : Inès, Paul, Karim. Absente : Sofia. Décision : la migration vers PostgreSQL 17 est repoussée au 15 novembre. Action : Karim rédige le plan de retour arrière avant le 20 octobre.",
+   "consigne": "Extrais le nombre de présents, la personne absente, la nouvelle date de migration et le responsable de l'action.",
+   "attendu": {
+    "presents": 3,
+    "absente": "Sofia",
+    "date_migration": {
+     "un_de": [
+      "15 novembre",
+      "15/11",
+      "le 15 novembre"
+     ]
+    },
+    "responsable": "Karim"
+   }
+  },
+  {
+   "id": "ext-07",
+   "categorie": "commande",
+   "texte": "Commande n° 55-918 : 4 écrans 27 pouces à 249 €, 2 stations d'accueil à 180 €. Livraison offerte au-delà de 1 000 €. Sinon, 25 € de frais.",
+   "consigne": "Extrais le numéro de commande, le nombre total d'articles, le total des articles et les frais de livraison appliqués.",
+   "attendu": {
+    "numero": "55-918",
+    "articles": 6,
+    "total_articles": 1356,
+    "frais_livraison": 0
+   }
+  },
+  {
+   "id": "ext-08",
+   "categorie": "incident",
+   "texte": "Incident INC-207 : de 03:10 à 03:55, l'API de paiement a répondu 503 pour 12 % des requêtes. Cause : certificat TLS expiré sur le répartiteur lb-2. Aucune perte de données.",
+   "consigne": "Extrais l'identifiant, la durée de l'incident en minutes, le code HTTP observé et l'équipement en cause.",
+   "attendu": {
+    "identifiant": "INC-207",
+    "duree_minutes": 45,
+    "code_http": 503,
+    "equipement": "lb-2"
+   }
+  },
+  {
+   "id": "ext-09",
+   "categorie": "rh",
+   "texte": "Mme Laure Petit rejoint l'équipe données le 1er décembre en CDI, à temps partiel (80 %). Son responsable sera M. Hugo Lambert. Période d'essai : 3 mois.",
+   "consigne": "Extrais le nom complet, l'équipe, le type de contrat, la quotité en pourcentage et la durée d'essai en mois.",
+   "attendu": {
+    "nom": "Laure Petit",
+    "equipe": {
+     "un_de": [
+      "données",
+      "equipe données",
+      "équipe données",
+      "data"
+     ]
+    },
+    "contrat": "CDI",
+    "quotite": 80,
+    "essai_mois": 3
+   }
+  },
+  {
+   "id": "ext-10",
+   "categorie": "absence",
+   "texte": "Le module de facturation n'a pas de propriétaire désigné pour l'instant. Dernière revue : jamais. Couverture de tests : 41 %.",
+   "consigne": "Extrais le propriétaire du module, la date de dernière revue et la couverture de tests en pourcentage.",
+   "attendu": {
+    "proprietaire": null,
+    "derniere_revue": null,
+    "couverture": 41
+   }
+  }
+ ]
+}

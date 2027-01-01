@@ -1,0 +1,23 @@
+name: Passer une version en stable
+
+# Le même fichier que celui essayé sur le canal « essai » : seule sa marque « préversion » est retirée, rien n'est refabriqué.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à valider, par exemple 2026.12.25.41"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  stable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.HERMES_JETON_PUBLICATION }}
+          DEPOT: ${{ vars.HERMES_DEPOT_PUBLICATION }}
+          VERSION: ${{ inputs.version }}
+        run: gh release edit "v${VERSION#v}" --repo "$DEPOT" --prerelease=false --latest

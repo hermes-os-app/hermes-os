@@ -1,0 +1,432 @@
+# Licences des modèles et des composants que Hermes OS emploie sans les porter dans ses dépendances installées.
+#
+# Relevé le 2026-12-23 (roadmap commerciale, phase 0). Chaque licence vient de la source nommée par `lien` : la fiche du
+# modèle chez son éditeur, le fichier LICENSE du dépôt, ou les métadonnées du GGUF sur le disque. Quand elle n'a pas été
+# trouvée, c'est écrit ; rien n'est supposé d'après le nom ou la famille.
+#
+# Lu par `scripts/licences.py` (qui écrit docs/LICENCES.md) et par `python -m installer modeles` (qui montre la licence
+# avant toute proposition de téléchargement). Ce n'est pas un avis juridique.
+#
+# `commercial` :
+#   oui         permis, avec les obligations dites
+#   conditions  permis sous un seuil, ou selon ce que fait l'éditeur du produit
+#   non         interdit
+#   à vérifier  licence trouvée, portée incertaine
+#
+# `territoires_exclus` : codes ISO des pays où la licence ne vaut pas (`UE` pour l'Union européenne). Lu par
+# `backend/installation/proposition.py`, qui ne propose pas le modèle à quelqu'un qui s'y trouve.
+#
+# `fichiers` : le fichier du catalogue → d'où il vient. Présent seulement quand le fichier local a été **reconnu** (même
+# taille que la source, et empreinte vérifiée quand `verifie: sha256`). Sans cette ligne, l'installateur ne propose pas de
+# télécharger : un fichier de même nom n'est pas forcément celui qui a été mesuré.
+
+modeles:
+  - nom: Ternary Bonsai 2.5 27B (PrismML)
+    tags: [bonsai2.5-27b-mtp-196k, bonsai2.5-27b-vision-131k, bonsai2.5-27b-jarvis, bonsai2.5-27b-partage-64k]
+    licence: Apache-2.0
+    lien: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+    commercial: "oui"
+    note: Dérivé de Qwen3.8-27B, Apache-2.0 aussi.
+    fichiers:
+      bonsai-2.5/Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf:
+        depot: prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+        fichier: Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf
+        octets: 7912178944
+        sha256: b0f83de8481c3200c529aef5fb495dbfedf2a4a3f017f7a3ea0a69c67be1d306
+        verifie: taille
+      bonsai-2.5/Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf:
+        depot: prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+        fichier: Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf
+        octets: 629246976
+        sha256: 6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903
+        verifie: taille
+  - nom: Tiel-Coder 35B A3B (peculiar-ragdoll)
+    tags: [tiel-coder-35b-a3b-mtp]
+    licence: MIT
+    lien: https://huggingface.co/peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF-MTP
+    commercial: "oui"
+    note: Dérivé d'Ornith-1.5-35B-A3B, MIT aussi.
+    fichiers:
+      Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf:
+        depot: peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF-MTP
+        fichier: Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf
+        octets: 22749880160
+        sha256: 54f46c4ce544c225122b0f066c2336f10404be7bc53b0cc94d1dbbc5e826bdc1
+        verifie: taille
+  - nom: Muse Glimmer 1.5 30B (Meta, compressé par ISTA-DASLab)
+    tags: [muse-glimmer-1.5-30b-262k]
+    licence: Apache-2.0
+    lien: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+    commercial: "oui"
+    fichiers:
+      Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf:
+        depot: ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+        fichier: Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf
+        octets: 13442362880
+        sha256: 646f88d3fc5837a5d1c2a5e698c26669c800ca3a693ad069301708849ea984a5
+        verifie: sha256
+      dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf:
+        depot: ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+        fichier: dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+        octets: 1883988992
+        sha256: 0293c28e24edb27727b0609e0bcf26a19dc1b9b3d19bdf5f34274e08a0be1745
+        verifie: sha256
+  - nom: Qwen3.8-Flash-Next Gyro-S (Agention)
+    tags: [qwen3.8-flash-gyro-s-262k, qwen3.8-flash-gyro-s-131k]
+    licence: Qwen Community License 1.0
+    lien: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+    commercial: conditions
+    note: >-
+      **Bloquant probable pour la vente.** La clause 2 exige une licence séparée de Qwen à qui fait commerce d'un « AI Work
+      Assistant », défini comme un produit surtout conçu pour le code ou la bureautique assistés. L'usage interne du
+      licencié en est dispensé. À faire trancher par un juriste. Remplaçant déjà mesuré au catalogue :
+      Bonsai 2.5 (Apache-2.0) ; Tiel (MIT) l'était aussi, son fichier est retiré depuis le 2026-12-25. Le dépôt d'Agention ne publie plus ce fichier sous ce nom.
+  - nom: Inkling-2-Mini (Thinking Machines)
+    tags: [inkling-2-mini-q4-64k, inkling-2-mini-q4-131k, inkling-2-mini-sq15-262k]
+    licence: Apache-2.0
+    lien: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+    commercial: "oui"
+  - nom: Mistral 5 Nano, pack Compact (Mistral AI, Strata)
+    tags: [mistral-5-nano-compact-262k]
+    licence: Mistral 5 Ecosystem Open-Weight License (MIT modifiée)
+    lien: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    commercial: conditions
+    note: >-
+      Clause 2 : accord séparé de Mistral pour qui propose le modèle en service, ou dépasse 1 milliard de dollars de revenus
+      sur douze mois. L'attribution « 2026 - Mistral » est à garder.
+  - nom: NemoChonk-Nano 95B-A7B, pack Ultra (Mistral AI, Strata)
+    tags: [nemochonk-95b-a7b-ultra-48go]
+    licence: Mistral 5 Ecosystem Open-Weight License (MIT modifiée)
+    lien: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    commercial: conditions
+    note: >-
+      Mêmes conditions que Mistral 5 Nano : accord séparé pour qui propose le modèle en service, attribution « 2026 - Mistral ».
+  - nom: Qwen4-35B-A3B, packs Compact, Balanced et Ultra (Qwen, Strata)
+    tags: [qwen4-35b-a3b-compact-1m, qwen4-35b-a3b-compact-8go, qwen4-35b-a3b-balanced-24go, qwen4-35b-a3b-ultra-32go]
+    licence: Apache-2.0
+    lien: https://huggingface.co/Qwen/Qwen4-35B-A3B
+    commercial: "oui"
+    note: >-
+      Heretic v3 est une variante dont les refus ont été retirés. La licence le permet ; la mettre entre les mains d'un
+      acheteur est une question de responsabilité, pas de licence.
+    fichiers:
+      Qwen4-35B-A3B-Compact.strata:
+        depot: strata-engine/Qwen4-35B-A3B-Strata
+        fichier: Qwen4-35B-A3B-Compact.strata
+        octets: 11489329152
+        verifie: taille
+  - nom: Swift-Heretic 35B-A3B (Qwen4-35B-A3B, UkisAI, OS-Software)
+    tags: [swift-heretic-35b-512k, swift-heretic-35b-262k]
+    licence: Apache-2.0
+    lien: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF
+    commercial: "oui"
+    note: >-
+      Apache-2.0 sur les fiches des trois maillons : Qwen4-35B-A3B, Swift d'UkisAI, puis la décensure d'OS-Software (2026-12-29).
+  - nom: Qwen3-Reranker 0.6B (Qwen)
+    tags: [qwen3-reranker-0.6b]
+    licence: Apache-2.0
+    lien: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+    commercial: "oui"
+    fichiers:
+      Qwen3-Reranker-0.6B-Q8_0.gguf:
+        depot: ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF
+        fichier: qwen3-reranker-0.6b-q8_0.gguf
+        octets: 639153184
+        sha256: 22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48
+        verifie: sha256
+  - nom: LightOnOCR-2 1B (LightOn)
+    tags: [lightonocr-2-1b]
+    licence: Apache-2.0
+    lien: https://huggingface.co/lightonai/LightOnOCR-2-1B
+    commercial: "oui"
+    fichiers:
+      LightOnOCR-2-1B-Q8_0.gguf:
+        depot: ggml-org/LightOnOCR-2-1B-GGUF
+        fichier: LightOnOCR-2-1B-Q8_0.gguf
+        octets: 639443584
+        sha256: f4cfc0ea9765a4cac22a235191c48aefa94df223419f5ab658b6201f36206d58
+        verifie: sha256
+      mmproj-LightOnOCR-2-1B-Q8_0.gguf:
+        depot: ggml-org/LightOnOCR-2-1B-GGUF
+        fichier: mmproj-LightOnOCR-2-1B-Q8_0.gguf
+        octets: 449452288
+        sha256: e9b45eb85b0f0afb3cc138236eec7adb75879420130e5e2049ee9af3f24e337f
+        verifie: sha256
+  - nom: WeVisOne-VL 4B (Tencent)
+    tags: [wevisone-vl-4b]
+    licence: Apache-2.0
+    lien: https://huggingface.co/tencent/WeVisOne-VL-4B
+    commercial: "oui"
+    fichiers:
+      WeVisOne-VL-4B.Q8_0.gguf:
+        depot: mradermacher/WeVisOne-VL-4B-GGUF
+        fichier: WeVisOne-VL-4B.Q8_0.gguf
+        octets: 4697731328
+        sha256: 6612fb09b2f973f63f390c6e7ac6a04518b80f86bf68e069439cdb0662368d2b
+        verifie: taille
+      WeVisOne-VL-4B.mmproj-Q8_0.gguf:
+        depot: mradermacher/WeVisOne-VL-4B-GGUF
+        fichier: WeVisOne-VL-4B.mmproj-Q8_0.gguf
+        octets: 453974656
+        sha256: 35f78458af94a7de5ee9cfbddced27d29b315dc89303811f31b955ee151982dc
+        verifie: taille
+  - nom: LFM3 1.7B et LFM3-Omni 2B (Liquid AI)
+    tags: [lfm3-1.7b-agents, lfm3-1.7b-base, lfm3-omni-2b]
+    licence: LFM Open License 1.0
+    lien: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+    commercial: conditions
+    note: >-
+      Usage commercial permis sous 10 M$ de chiffre d'affaires annuel. Le seuil vaut pour chaque utilisateur commercial :
+      un acheteur professionnel au-dessus n'est pas couvert. Embarquer ces modèles, c'est les redistribuer.
+    fichiers:
+      LFM3-1.7B-Q8_0.gguf:
+        depot: LiquidAI/LFM3-1.7B-GGUF
+        fichier: LFM3-1.7B-Q8_0.gguf
+        octets: 1846238496
+        sha256: 8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6
+        verifie: taille
+      LFM3-Omni-2B-Q4_0.gguf:
+        depot: LiquidAI/LFM3-Omni-2B-GGUF
+        fichier: LFM3-Omni-2B-Q4_0.gguf
+        octets: 1049617920
+        sha256: 6d2273a383b92dd7c5db0eb4c8dfeae13e805b485a6621c4b391ae179c2b5f28
+        verifie: taille
+      mmproj-LFM3-Omni-2B-Q4_0.gguf:
+        depot: LiquidAI/LFM3-Omni-2B-GGUF
+        fichier: mmproj-LFM3-Omni-2B-Q4_0.gguf
+        octets: 270576544
+        sha256: c7341273f1757b33ccd9e6f8b17007eb81307d26c90d8c36c22efb45fd3d82eb
+        verifie: sha256
+  - nom: LFM2.5 2.6B et 24B-A2B (Liquid AI)
+    tags: [lfm2.5-2.6b-125k, lfm2.5-24b-a2b-64k, lfm2.5-24b-a2b-128k]
+    licence: LFM Open License 1.0
+    lien: https://huggingface.co/LiquidAI/LFM2.5-2.6B/blob/main/LICENSE
+    commercial: conditions
+    note: >-
+      Même seuil de 10 M$. Le 2.6B est le modèle de démarrage pressenti par la roadmap (§3, phase 2) : la condition 1 reste
+      ouverte. À **proposer**, pas à embarquer, tant qu'un juriste n'a pas relu la redistribution.
+    fichiers:
+      LiquidAI_LFM2.5-2.6B-Q8_0.gguf:
+        depot: bartowski/LiquidAI_LFM2.5-2.6B-GGUF
+        fichier: LiquidAI_LFM2.5-2.6B-Q8_0.gguf
+        octets: 2874779936
+        sha256: 83bbdbb27c8a2b8636e554f364dad63f76588d4dec4629c819093a0317f07da8
+        verifie: nom   # aucune copie locale à comparer
+      LFM2.5-24B-A2B-QAD-Q4_0.gguf:
+        depot: LiquidAI/LFM2.5-24B-A2B-GGUF
+        fichier: LFM2.5-24B-A2B-QAD-Q4_0.gguf
+        octets: 13578190880
+        sha256: d1c03f73ecaf61017d70419eec9e5dc0b05d50ae26c23d522829b934fbabf8a5
+        verifie: nom
+  - nom: Granite Embedding 311M multilingual r2 (IBM)
+    tags: [granite-embedding-r2-311m]
+    licence: Apache-2.0
+    lien: https://huggingface.co/ibm-granite/granite-embedding-311m-multilingual-r2
+    commercial: "oui"
+    note: >-
+      Le GGUF local n'a pas de source connue. Celui-ci porte les mêmes poids (24 extraits sur 24 identiques, 2026-12-25) avec un
+      en-tête plus court de 32 octets : la qualité mesurée vaut pour lui.
+    fichiers:
+      granite-embedding-r2-311m-Q8_0.gguf:
+        depot: sonalect/granite-embedding-311m-multilingual-r2-GGUF
+        fichier: granite-embedding-311m-multilingual-r2-q8_0.gguf
+        octets: 345967712
+        sha256: 54c26b869523b870a99c6359775f4c320a0c16d1cdd0ca1446767299c80cd4d5
+        verifie: extraits
+  - nom: gpt-oss 20B (OpenAI)
+    tags: [gpt-oss-20b-128k]
+    licence: Apache-2.0
+    lien: https://huggingface.co/openai/gpt-oss-20b
+    commercial: "oui"
+  - nom: Qwen3.8-27B, quantifications GSQ-RCO et ByteShape
+    tags: [qwen3.8-27b-iq2s-mtp-128k, qwen3.8-27b-iq3s-mtp-64k, qwen3.8-27b-bs-iq3s-mtp-128k, qwen3.8-27b-bs-iq4xs-mtp-64k]
+    licence: Apache-2.0
+    lien: https://huggingface.co/Qwen/Qwen3.8-27B
+    commercial: "oui"
+  - nom: Qwen3.6-35B-A3B (Qwen)
+    tags: [qwen3.6-35b-a3b-q4xl, qwen3.6-35b-128k]
+    licence: Apache-2.0
+    lien: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
+    commercial: "oui"
+  - nom: Ternary Bonsai 2 27B (PrismML)
+    tags: [bonsai2-27b-q2-262k]
+    licence: Apache-2.0
+    lien: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
+    commercial: "oui"
+  - nom: Ornith-1.5 9B (Ornith AI)
+    tags: [ornith-1.5-9b-mtp-192k]
+    licence: MIT
+    lien: https://huggingface.co/ornith-ai/Ornith-1.5-9B/blob/main/LICENSE
+    commercial: "oui"
+  - nom: Mellum2.1 12B-A2.5B Thinking (JetBrains)
+    tags: [mellum2.1-12b-a2.5b-q8]
+    licence: Apache-2.0
+    lien: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking
+    commercial: "oui"
+  - nom: MiniCPM-OCR 1.0 (OpenBMB)
+    tags: [minicpm-ocr-1.0-q8]
+    licence: Apache-2.0
+    lien: https://huggingface.co/openbmb/MiniCPM-OCR-1.0-gguf
+    commercial: "oui"
+  - nom: Spark-X2.6 4B (XHToken)
+    tags: [spark-x2.6-4b, spark-x2.6-4b-agents]
+    licence: Apache-2.0
+    lien: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF
+    commercial: "oui"
+    fichiers:
+      Spark-X2.6-4B-Q4_K_M.gguf:
+        depot: XHToken/Spark-X2.6-4B-GGUF
+        fichier: Spark-X2.6-4B-Q4_K_M.gguf
+        octets: 3543441312
+        sha256: 91cb2811aebb47ac916aa619d27d4cdd7f4143106b7917accb8ead4cd7f5cbd9
+        verifie: nom
+  - nom: Muse-Glimmer 30B (Meta)
+    tags: [muse-glimmer-64k]
+    licence: Apache-2.0
+    lien: https://huggingface.co/meta-models/Muse-Glimmer-30B
+    commercial: "oui"
+  - nom: Flint 40B-A2.5B
+    tags: [flint-40b-a2.5b-q3xl]
+    licence: Apache-2.0 d'après ses dérivés
+    lien: https://huggingface.co/mradermacher/Flint-40B-A2.5B-abliterated-GGUF
+    commercial: à vérifier
+    note: Dépôt d'origine non trouvé. Sans rôle, retiré du catalogue servi.
+  - nom: Underdog-Saluki 27B 1.0 (ConwayResearch)
+    tags: [saluki-27b-iq2-mtp-128k, saluki-27b-jarvis]
+    licence: CC-BY-NC-4.0
+    lien: https://huggingface.co/ConwayResearch/Underdog-Saluki-27B-1.0
+    commercial: "non"
+    note: >-
+      **Interdit.** Des conversions GGUF l'affichent sous Apache-2.0, mais une quantification ne change pas la licence de sa
+      source. Déjà retiré du catalogue servi (fichier supprimé le 2026-11-27) : ne pas le rétablir dans un produit vendu.
+
+composants:
+  - nom: Hermes Agent
+    role: le cerveau des missions, son propre environnement
+    licence: MIT
+    lien: https://github.com/NousResearch/hermes-agent/blob/main/LICENSE
+    commercial: "oui"
+    note: >-
+      Mention de copyright. Son avis ajoute qu'une redistribution doit employer son propre client OAuth Google Cloud, pas
+      celui de Nous Research.
+  - nom: llama.cpp
+    role: moteur d'inférence
+    licence: MIT
+    lien: https://github.com/ggml-org/llama.cpp/blob/master/LICENSE
+    commercial: "oui"
+  - nom: Strata
+    role: moteur des modèles à cache d'experts (`.strata`)
+    licence: MIT
+    lien: https://github.com/Niko1221/Strata/blob/main/LICENSE
+    commercial: "oui"
+    note: Lue aussi dans le paquet installé.
+  - nom: ComfyUI
+    role: moteur d'images et de vidéos du Studio, service séparé appelé en HTTP
+    licence: GPL-3.0
+    lien: https://github.com/Comfy-Org/ComfyUI/blob/master/LICENSE
+    commercial: conditions
+    note: >-
+      Jamais embarqué : un service à part, que l'utilisateur installe. `packaging/comfyui/noeuds/` est chargé **dans**
+      ComfyUI : ces nœuds devraient être publiés sous une licence compatible GPL-3.0 s'ils sont distribués.
+  - nom: Whisper small (poids) et faster-whisper
+    role: transcription
+    licence: MIT
+    lien: https://huggingface.co/Systran/faster-whisper-small
+    commercial: "oui"
+  - nom: Silero VAD
+    role: détection de parole
+    licence: MIT
+    lien: https://github.com/snakers4/silero-vad/blob/master/LICENSE
+    commercial: "oui"
+  - nom: openWakeWord, le code
+    role: mot d'éveil
+    licence: Apache-2.0
+    lien: https://github.com/dscripka/openWakeWord/blob/main/LICENSE
+    commercial: "oui"
+  - nom: openWakeWord, les modèles pré-entraînés (`hey_mycroft`…)
+    role: mot d'éveil
+    licence: CC-BY-NC-SA-4.0
+    lien: https://github.com/dscripka/openWakeWord#license
+    commercial: "non"
+    note: >-
+      **Bloquant.** Remplaçant proposé le 2026-12-28, non installé : `hey_jarvis.onnx` de LiveKit WakeWord 2 (~7 Mo), code et
+      poids sous Apache-2.0 selon l'éditeur. Il lui faut son propre lecteur, celui d'openWakeWord ne le lit pas. Sinon, livrer
+      sans mot d'éveil.
+  - nom: Pocket TTS (Kyutai)
+    role: synthèse vocale du chat et de Jarvis
+    licence: CC-BY-4.0 (poids), MIT (code)
+    lien: https://huggingface.co/kyutai/pocket-tts
+    commercial: "oui"
+    note: Attribution à Kyutai. Le dépôt sans clonage, livré avec les voix « estelle » (français) et « alba » (anglais), est ouvert ; celui de clonage demande
+      d'accepter ses conditions sur Hugging Face.
+  - nom: Qwen3-TTS
+    role: synthèse vocale à la demande
+    licence: Apache-2.0
+    lien: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+    commercial: "oui"
+  - nom: GLiNER2.5-Decide (Fastino)
+    role: classifieur de routage
+    licence: Apache-2.0
+    lien: https://huggingface.co/fastino/GLiNER2.5-Decide
+    commercial: "oui"
+  - nom: Laya (ConvAI Innovations)
+    role: ancien classifieur de routage, sélectionnable
+    licence: Apache-2.0
+    lien: https://huggingface.co/convaiinnovations/laya
+    commercial: "oui"
+  - nom: iroh
+    role: liaison du téléphone, sur le PC et dans l'application Android
+    licence: Apache-2.0
+    lien: https://github.com/n0-computer/iroh/blob/main/LICENSE-APACHE
+    commercial: "oui"
+    note: MIT au choix. Le paquet Python livre les deux textes sans déclarer de licence, d'où « non trouvée » dans les dépendances.
+  - nom: zxing-android-embedded
+    role: application Android
+    licence: Apache-2.0
+    lien: https://github.com/journeyapps/zxing-android-embedded/blob/master/COPYING
+    commercial: "oui"
+  - nom: sherpa-onnx et androidx.webkit
+    role: application Android
+    licence: Apache-2.0
+    lien: https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE
+    commercial: "oui"
+    note: La licence d'androidx.webkit n'a pas été relevée ici.
+  - nom: MiniMax H3
+    role: vidéos du Studio
+    licence: MiniMax H3 Community License
+    territoires_exclus: [UE, GB, KR, US]
+    lien: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+    commercial: "non"
+    note: >-
+      **Bloquant, et pas seulement pour la vente.** Le territoire de la licence **exclut l'Union européenne**, le
+      Royaume-Uni, la Corée du Sud et les États-Unis ; la clause IV.4 y interdit l'usage des poids **et des rendus**, même
+      gratuit. Une autorisation se demande à api@minimax.io.
+  - nom: LTX 2.5
+    role: vidéos du Studio, l'autre moteur
+    licence: LTX-2.x Community License (11 août 2026, amendée le 11 novembre 2026)
+    lien: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x
+    commercial: conditions
+    note: >-
+      **Aucun territoire exclu, Union européenne comprise.** Gratuite pour une entreprise sous 10 M$ de revenus annuels ; au-delà,
+      licence payante. Une vidéo créée par IA doit être annoncée comme telle, et ses marques d'origine ne s'enlèvent pas. Un produit
+      concurrent de ceux de Lightricks demande une licence à part. Le montage du Studio inscrit l'origine IA dans chaque film.
+  - nom: Krea 2
+    role: images du Studio
+    licence: Krea 2 Community License
+    lien: https://huggingface.co/krea/Krea-2-Turbo/blob/main/LICENSE.pdf
+    commercial: conditions
+    note: Sous 1 M$ de chiffre d'affaires annuel, et avec un filtre de contenu obligatoire (§4.2).
+  - nom: Drama 3 (Fish Audio)
+    role: voix off du Studio
+    licence: Fish Audio Community License
+    lien: https://huggingface.co/fishaudio/drama-3/blob/main/LICENSE
+    commercial: conditions
+    note: >-
+      Sous 500 000 $ de chiffre d'affaires annuel, compté aussi chez le client à qui l'on livre une copie. Un service de
+      synthèse vocale hébergé est exclu.
+  - nom: Autres modèles du Studio (LoRA Civitai, SAM 3.1, YOLO visages, RIFE, FILM, VAE)
+    role: Studio
+    licence: non relevée
+    lien: ""
+    commercial: à vérifier
+    note: Hors du périmètre de ce relevé. À faire avant de vendre le Studio.

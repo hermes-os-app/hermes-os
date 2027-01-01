@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Le français si la machine est en français, l'anglais sinon : la règle de `installer/langue.py`.
+dire() { # français, anglais
+  local lue="${HERMES_LANGUE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
+  case "$lue" in fr*) printf '%s\n' "$1" ;; *) printf '%s\n' "$2" ;; esac
+}
+
+SOURCE="$(readlink -f "${BASH_SOURCE[0]}")"
+ROOT="${HERMES_OS_ROOT:-$(cd "$(dirname "$SOURCE")/../.." && pwd)}"
+
+if [[ ! -f "$ROOT/frontend/package.json" ]]; then
+  dire "Hermes OS frontend: dépôt introuvable: $ROOT" "Hermes OS frontend: repository not found: $ROOT" >&2
+  exit 1
+fi
+
+# Next.js envoie des statistiques d'usage par défaut. Hermes OS n'envoie rien.
+export NEXT_TELEMETRY_DISABLED=1
+
+# Node pris par `install.sh` pour Hermes OS seul, quand celui de la distribution est trop ancien.
+NODE_A_NOUS="${XDG_DATA_HOME:-$HOME/.local/share}/hermes-os/outils/node/bin"
+[[ ! -x "$NODE_A_NOUS/node" ]] || export PATH="$NODE_A_NOUS:$PATH"
+
+if command -v pnpm >/dev/null 2>&1; then
+  PM=(pnpm --dir "$ROOT/frontend")
+  SANS_LINT=(--no-lint)
+elif command -v npm >/dev/null 2>&1; then
+  PM=(npm --prefix "$ROOT/frontend")
+  SANS_LINT=(-- --no-lint)
+else
+  dire "Hermes OS frontend: pnpm ou npm requis" "Hermes OS frontend: pnpm or npm required" >&2
+  exit 1
+fi
+
+# Jeton d'API (§9.3 Lot C, item 11). Le proxy Next l'ajoute aux requêtes
+# vers le backend (frontend/src/middleware.ts) ; il tourne en runtime Edge,
+# qui ne lit pas de fichier mais voit l'environnement du serveur. Obtenu par
+# le code du backend, qui le crée s'il manque : une seule implémentation.
+#
+# `--construire` (installeur) : le même build, à la même condition, puis on sort. L'empreinte est posée ici et nulle part
+# ailleurs : construit par un autre chemin, le cockpit se reconstruirait à son premier démarrage (2 à 5 min).
+CONSTRUIRE=0
+[[ "${1:-}" == "--construire" ]] && CONSTRUIRE=1
+if (( ! CONSTRUIRE )); then
+  PYTHON="${HERMES_PYTHON:-${ROOT}/.venv/bin/python}"
+  HERMES_API_TOKEN="$(cd "$ROOT" && "$PYTHON" -c 'from backend.security.jeton_api import jeton; print(jeton())')"
+  export HERMES_API_TOKEN
+fi
+
+# L'interface d'écoute. `HERMES_FRONTEND_HOST` était écrit dans
+# ~/.config/hermes-os/environment et lu par personne : Next écoutait sur
+# toutes les interfaces (mesuré le 2026-09-30, `ss -ltn` : `*:3000`), si
+# bien que le réseau local joignait le Cockpit — et, par son proxy, le
+# backend que `127.0.0.1:8000` croyait isoler. `--` : npm ne transmet les
+# arguments au script qu'après lui ; pnpm le tolère.
+# Mode production (`start`, 2026-11-15 : `next dev` tenait 5,4 Gio, `next start` 0,16) : le cockpit sert le dernier
+# build. Il est reconstruit ici, à chaque démarrage, dès que les sources du frontend ont changé (arbre commité, diff et
+# fichiers non suivis), pour que l'opérateur n'ait jamais à lancer `next build` lui-même. Un build qui échoue (réseau
+# coupé pour `next/font`, erreur de type) ne laisse pas le cockpit éteint : il démarre en mode développement.
+SCRIPT="${HERMES_FRONTEND_SCRIPT:-dev}"
+(( CONSTRUIRE )) && SCRIPT=start
+if [[ "$SCRIPT" == "start" ]]; then
+  FRONT="$ROOT/frontend"
+  EMPREINTE_FICHIER="$FRONT/.next/hermes-empreinte"
+  if git -C "$ROOT" rev-parse HEAD:frontend >/dev/null 2>&1; then
+    EMPREINTE="$(cd "$ROOT" && { git rev-parse HEAD:frontend; git diff HEAD -- frontend;
+      git ls-files -o --exclude-standard -- frontend | xargs -r -d '\n' sha1sum; } 2>/dev/null | sha1sum | cut -d' ' -f1)"
+  else
+    # Installé depuis une archive, sans dépôt git : git échouait, et `pipefail` arrêtait le lanceur sans un mot (2026-12-23).
+    # Les deux fichiers écartés sont écrits par le build lui-même.
+    EMPREINTE="$(cd "$ROOT" && find frontend \( -name node_modules -o -name .next \) -prune -o -type f ! -name next-env.d.ts \
+      ! -name '*.tsbuildinfo' -print0 | sort -z | xargs -0 sha1sum | sha1sum | cut -d' ' -f1)"
+  fi
+  if [[ ! -f "$FRONT/.next/BUILD_ID" || "$(cat "$EMPREINTE_FICHIER" 2>/dev/null)" != "$EMPREINTE" ]]; then
+    dire "Hermes OS frontend : sources changées, reconstruction du cockpit (next build)…" "Hermes OS frontend: sources changed, rebuilding the cockpit (next build)…"
+    # `--no-lint` : ESLint est un contrôle de développement (`npm run lint`), pas une condition pour servir le cockpit. Sur
+    # un clone neuf il s'exécute vraiment et refuse le build pour une apostrophe non échappée ; sur le poste de l'opérateur
+    # il ne se chargeait pas (`acorn-jsx` absent de node_modules), ce qui cachait l'écart (2026-12-23). Les types restent vérifiés.
+    if "${PM[@]}" run build "${SANS_LINT[@]}"; then
+      echo "$EMPREINTE" > "$EMPREINTE_FICHIER"
+    elif (( CONSTRUIRE )); then
+      dire "Hermes OS frontend : build en échec" "Hermes OS frontend: build failed" >&2
+      exit 1
+    else
+      dire "Hermes OS frontend : build en échec, démarrage en mode développement" "Hermes OS frontend: build failed, starting in development mode" >&2
+      SCRIPT=dev
+    fi
+  fi
+fi
+(( CONSTRUIRE )) && exit 0
+exec "${PM[@]}" run "$SCRIPT" -- \
+  --hostname "${HERMES_FRONTEND_HOST:-127.0.0.1}"

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# La barre rapide : `packaging/rapide.py`, avec les ports choisis à l'installation.
+set -euo pipefail
+[[ -f "${HOME}/.config/hermes-os/environment" ]] && { set -a; source "${HOME}/.config/hermes-os/environment"; set +a; }
+exec python3 "$(dirname "$(readlink -f "$0")")/../rapide.py" "$@"

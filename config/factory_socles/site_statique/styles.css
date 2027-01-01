@@ -1,0 +1,19 @@
+/* Socle posé par Hermes OS : base mobile d'abord, lisible, sans débordement à 390 px. Les couleurs sont à remplacer. */
+:root {
+  --fond: #ffffff;
+  --texte: #1a1a1a;
+  --accent: #0b5cad;
+  --largeur: 72rem;
+  --espace: clamp(1rem, 3vw, 2rem);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 1.0625rem/1.6 system-ui, sans-serif; color: var(--texte); background: var(--fond); }
+img, svg, video { max-width: 100%; height: auto; display: block; }
+main, .entete, .pied { width: min(100% - 2 * var(--espace), var(--largeur)); margin-inline: auto; }
+h1 { font-size: clamp(1.75rem, 5vw, 3rem); line-height: 1.15; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.aller-au-contenu { position: absolute; left: -999px; }
+.aller-au-contenu:focus { left: var(--espace); top: var(--espace); background: var(--fond); padding: .5rem 1rem; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

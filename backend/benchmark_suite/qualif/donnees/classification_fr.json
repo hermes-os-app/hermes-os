@@ -1,0 +1,474 @@
+{
+ "version": "1.0",
+ "langue": "fr",
+ "description": "Corpus français annoté pour les trois profils de classification de Hermes OS. Rédigé pour ce dépôt ; chaque exemple porte une seule étiquette juste.",
+ "profils": {
+  "factory_triage_v1": {
+   "description": "Orienter une demande entrante vers la filière de traitement de l'usine.",
+   "labels": {
+    "correction_bug": "signale un défaut ou un comportement incorrect d'un logiciel existant à corriger",
+    "nouvelle_fonctionnalite": "demande d'ajouter une capacité ou une fonctionnalité qui n'existe pas encore",
+    "incident_production": "service en production indisponible ou dégradé maintenant, impact utilisateurs en cours",
+    "question_support": "question sur l'utilisation, la configuration ou le fonctionnement, sans changement demandé",
+    "documentation": "demande de rédiger, corriger ou compléter de la documentation"
+   },
+   "multi_label": false
+  },
+  "failure_classification_v1": {
+   "description": "Classer un échec de tâche par son origine.",
+   "labels": {
+    "modele": "le modèle de langage a produit une réponse fausse, incomplète, hors sujet ou mal formatée",
+    "runtime": "le moteur d'inférence ou son processus a échoué : serveur arrêté, mémoire GPU épuisée, plantage, délai",
+    "outil": "un outil appelé par l'agent a échoué ou renvoyé une erreur : commande, accès fichier, API d'outil",
+    "environnement": "l'environnement d'exécution est mal configuré : dépendance absente, permission, variable, version",
+    "donnees": "les données d'entrée sont invalides, corrompues, manquantes ou dans un format inattendu"
+   },
+   "multi_label": false
+  },
+  "knowledge_document_v1": {
+   "description": "Classer un document par type pour l'organiser dans la base de connaissances.",
+   "labels": {
+    "specification": "décrit ce qu'un logiciel ou une fonctionnalité doit faire : exigences, critères d'acceptation",
+    "compte_rendu": "compte rendu de réunion : participants, décisions prises, actions à mener",
+    "procedure": "procédure ou mode opératoire : étapes à suivre pour réaliser une opération",
+    "rapport_incident": "rapport d'incident ou post-mortem : chronologie, impact, cause, mesures correctives",
+    "reference_api": "référence technique d'une API : points d'accès, paramètres, réponses, codes d'erreur"
+   },
+   "multi_label": false
+  }
+ },
+ "cas": [
+  {
+   "id": "factory_triage_v1-01",
+   "profil": "factory_triage_v1",
+   "texte": "Le bouton Exporter du tableau de bord génère un fichier vide depuis la dernière mise à jour.",
+   "label": "correction_bug"
+  },
+  {
+   "id": "factory_triage_v1-02",
+   "profil": "factory_triage_v1",
+   "texte": "Quand on trie la liste par date, les éléments de décembre passent avant ceux de janvier.",
+   "label": "correction_bug"
+  },
+  {
+   "id": "factory_triage_v1-03",
+   "profil": "factory_triage_v1",
+   "texte": "Le total du panier ne tient pas compte de la remise quand on ajoute un deuxième code promo.",
+   "label": "correction_bug"
+  },
+  {
+   "id": "factory_triage_v1-04",
+   "profil": "factory_triage_v1",
+   "texte": "Sur Firefox, le menu déroulant des pays ne s'ouvre plus.",
+   "label": "correction_bug"
+  },
+  {
+   "id": "factory_triage_v1-05",
+   "profil": "factory_triage_v1",
+   "texte": "La recherche renvoie des doublons pour les produits qui ont plusieurs variantes.",
+   "label": "correction_bug"
+  },
+  {
+   "id": "factory_triage_v1-06",
+   "profil": "factory_triage_v1",
+   "texte": "Pourriez-vous ajouter l'export des rapports au format PDF ?",
+   "label": "nouvelle_fonctionnalite"
+  },
+  {
+   "id": "factory_triage_v1-07",
+   "profil": "factory_triage_v1",
+   "texte": "On aimerait pouvoir planifier l'envoi des newsletters à une date précise.",
+   "label": "nouvelle_fonctionnalite"
+  },
+  {
+   "id": "factory_triage_v1-08",
+   "profil": "factory_triage_v1",
+   "texte": "Il faudrait une authentification à deux facteurs pour les comptes administrateurs.",
+   "label": "nouvelle_fonctionnalite"
+  },
+  {
+   "id": "factory_triage_v1-09",
+   "profil": "factory_triage_v1",
+   "texte": "Ajoutez un mode sombre à l'application mobile, s'il vous plaît.",
+   "label": "nouvelle_fonctionnalite"
+  },
+  {
+   "id": "factory_triage_v1-10",
+   "profil": "factory_triage_v1",
+   "texte": "Est-il possible d'intégrer un connecteur vers notre CRM Salesforce ?",
+   "label": "nouvelle_fonctionnalite"
+  },
+  {
+   "id": "factory_triage_v1-11",
+   "profil": "factory_triage_v1",
+   "texte": "URGENT : le site renvoie une erreur 502 à tous les clients depuis 10 minutes.",
+   "label": "incident_production"
+  },
+  {
+   "id": "factory_triage_v1-12",
+   "profil": "factory_triage_v1",
+   "texte": "Les paiements échouent tous depuis 14 h, les clients ne peuvent plus commander.",
+   "label": "incident_production"
+  },
+  {
+   "id": "factory_triage_v1-13",
+   "profil": "factory_triage_v1",
+   "texte": "La base de production est saturée, l'application est inutilisable pour tout le monde.",
+   "label": "incident_production"
+  },
+  {
+   "id": "factory_triage_v1-14",
+   "profil": "factory_triage_v1",
+   "texte": "Plus aucun courriel de confirmation n'est envoyé depuis ce matin, les clients appellent.",
+   "label": "incident_production"
+  },
+  {
+   "id": "factory_triage_v1-15",
+   "profil": "factory_triage_v1",
+   "texte": "Le service de connexion est tombé, personne ne peut se connecter en ce moment.",
+   "label": "incident_production"
+  },
+  {
+   "id": "factory_triage_v1-16",
+   "profil": "factory_triage_v1",
+   "texte": "Comment change-t-on le mot de passe d'un utilisateur depuis la console d'administration ?",
+   "label": "question_support"
+  },
+  {
+   "id": "factory_triage_v1-17",
+   "profil": "factory_triage_v1",
+   "texte": "Quelle est la taille maximale d'un fichier qu'on peut importer ?",
+   "label": "question_support"
+  },
+  {
+   "id": "factory_triage_v1-18",
+   "profil": "factory_triage_v1",
+   "texte": "Où se trouve le réglage du fuseau horaire des rapports ?",
+   "label": "question_support"
+  },
+  {
+   "id": "factory_triage_v1-19",
+   "profil": "factory_triage_v1",
+   "texte": "Est-ce que les données sont sauvegardées automatiquement chaque nuit ?",
+   "label": "question_support"
+  },
+  {
+   "id": "factory_triage_v1-20",
+   "profil": "factory_triage_v1",
+   "texte": "Pouvez-vous m'expliquer la différence entre un rôle Éditeur et un rôle Contributeur ?",
+   "label": "question_support"
+  },
+  {
+   "id": "factory_triage_v1-21",
+   "profil": "factory_triage_v1",
+   "texte": "Le guide d'installation ne mentionne pas la version de Python requise, il faudrait le compléter.",
+   "label": "documentation"
+  },
+  {
+   "id": "factory_triage_v1-22",
+   "profil": "factory_triage_v1",
+   "texte": "Merci de rédiger la documentation de la nouvelle API de facturation.",
+   "label": "documentation"
+  },
+  {
+   "id": "factory_triage_v1-23",
+   "profil": "factory_triage_v1",
+   "texte": "Le README contient encore les anciennes commandes de déploiement, à mettre à jour.",
+   "label": "documentation"
+  },
+  {
+   "id": "factory_triage_v1-24",
+   "profil": "factory_triage_v1",
+   "texte": "Il manque un tutoriel pour configurer le connecteur LDAP.",
+   "label": "documentation"
+  },
+  {
+   "id": "failure_classification_v1-01",
+   "profil": "failure_classification_v1",
+   "texte": "Le modèle a répondu en anglais alors que la consigne exigeait du français, et a oublié deux champs du JSON.",
+   "label": "modele"
+  },
+  {
+   "id": "failure_classification_v1-02",
+   "profil": "failure_classification_v1",
+   "texte": "La réponse cite une fonction qui n'existe pas dans le dépôt et invente sa signature.",
+   "label": "modele"
+  },
+  {
+   "id": "failure_classification_v1-03",
+   "profil": "failure_classification_v1",
+   "texte": "Le plan généré oublie l'étape de migration des données pourtant demandée explicitement.",
+   "label": "modele"
+  },
+  {
+   "id": "failure_classification_v1-04",
+   "profil": "failure_classification_v1",
+   "texte": "Le résumé produit contredit le document source sur la date de livraison.",
+   "label": "modele"
+  },
+  {
+   "id": "failure_classification_v1-05",
+   "profil": "failure_classification_v1",
+   "texte": "Le code écrit par le modèle compile mais calcule la TVA sur le TTC au lieu du HT.",
+   "label": "modele"
+  },
+  {
+   "id": "failure_classification_v1-06",
+   "profil": "failure_classification_v1",
+   "texte": "llama-server s'est arrêté avec « HIP out of memory » pendant le chargement du modèle.",
+   "label": "runtime"
+  },
+  {
+   "id": "failure_classification_v1-07",
+   "profil": "failure_classification_v1",
+   "texte": "Connexion refusée sur 127.0.0.1:8090 : le serveur d'inférence n'écoute plus.",
+   "label": "runtime"
+  },
+  {
+   "id": "failure_classification_v1-08",
+   "profil": "failure_classification_v1",
+   "texte": "La génération a dépassé le délai de 600 s sans renvoyer un seul jeton.",
+   "label": "runtime"
+  },
+  {
+   "id": "failure_classification_v1-09",
+   "profil": "failure_classification_v1",
+   "texte": "Le processus d'inférence a reçu SIGSEGV au milieu de la réponse.",
+   "label": "runtime"
+  },
+  {
+   "id": "failure_classification_v1-10",
+   "profil": "failure_classification_v1",
+   "texte": "Erreur 503 « Loading model » renvoyée par le moteur à chaque requête.",
+   "label": "runtime"
+  },
+  {
+   "id": "failure_classification_v1-11",
+   "profil": "failure_classification_v1",
+   "texte": "L'outil write_file a renvoyé « Permission denied » sur le fichier cible.",
+   "label": "outil"
+  },
+  {
+   "id": "failure_classification_v1-12",
+   "profil": "failure_classification_v1",
+   "texte": "La commande pytest lancée par l'agent a retourné le code 2 : fichier de test introuvable.",
+   "label": "outil"
+  },
+  {
+   "id": "failure_classification_v1-13",
+   "profil": "failure_classification_v1",
+   "texte": "L'outil de recherche web a répondu 429 Too Many Requests.",
+   "label": "outil"
+  },
+  {
+   "id": "failure_classification_v1-14",
+   "profil": "failure_classification_v1",
+   "texte": "Le patch proposé par l'outil d'édition n'a pas pu s'appliquer : contexte introuvable.",
+   "label": "outil"
+  },
+  {
+   "id": "failure_classification_v1-15",
+   "profil": "failure_classification_v1",
+   "texte": "L'outil read_file a renvoyé une erreur : chemin hors du workspace refusé.",
+   "label": "outil"
+  },
+  {
+   "id": "failure_classification_v1-16",
+   "profil": "failure_classification_v1",
+   "texte": "ModuleNotFoundError: No module named 'pandas' au lancement du script.",
+   "label": "environnement"
+  },
+  {
+   "id": "failure_classification_v1-17",
+   "profil": "failure_classification_v1",
+   "texte": "La variable DATABASE_URL n'est pas définie dans l'environnement du service.",
+   "label": "environnement"
+  },
+  {
+   "id": "failure_classification_v1-18",
+   "profil": "failure_classification_v1",
+   "texte": "Node 16 installé alors que le projet exige Node 20 : la compilation échoue.",
+   "label": "environnement"
+  },
+  {
+   "id": "failure_classification_v1-19",
+   "profil": "failure_classification_v1",
+   "texte": "Le binaire ffmpeg est absent du PATH de la machine d'exécution.",
+   "label": "environnement"
+  },
+  {
+   "id": "failure_classification_v1-20",
+   "profil": "failure_classification_v1",
+   "texte": "Le fichier CSV importé contient des dates au format 31/02/2026, invalides.",
+   "label": "donnees"
+  },
+  {
+   "id": "failure_classification_v1-21",
+   "profil": "failure_classification_v1",
+   "texte": "Le JSON reçu de l'API partenaire est tronqué au milieu d'un objet.",
+   "label": "donnees"
+  },
+  {
+   "id": "failure_classification_v1-22",
+   "profil": "failure_classification_v1",
+   "texte": "La colonne « montant » contient du texte (« N/A ») sur 300 lignes.",
+   "label": "donnees"
+  },
+  {
+   "id": "failure_classification_v1-23",
+   "profil": "failure_classification_v1",
+   "texte": "L'archive fournie par le client est corrompue, impossible de l'extraire.",
+   "label": "donnees"
+  },
+  {
+   "id": "failure_classification_v1-24",
+   "profil": "failure_classification_v1",
+   "texte": "Le fichier d'entrée est encodé en Windows-1252 alors que l'UTF-8 était attendu.",
+   "label": "donnees"
+  },
+  {
+   "id": "knowledge_document_v1-01",
+   "profil": "knowledge_document_v1",
+   "texte": "Le système doit permettre à l'utilisateur d'exporter ses factures en CSV. Critère d'acceptation : l'export de 10 000 lignes prend moins de 5 secondes.",
+   "label": "specification"
+  },
+  {
+   "id": "knowledge_document_v1-02",
+   "profil": "knowledge_document_v1",
+   "texte": "Exigence F-12 : toute suppression de compte doit être confirmée par courriel. Hors périmètre : la suppression des sauvegardes.",
+   "label": "specification"
+  },
+  {
+   "id": "knowledge_document_v1-03",
+   "profil": "knowledge_document_v1",
+   "texte": "Objectif du lot 3 : ajouter la recherche par code postal. Le résultat doit être trié par distance. Les adresses hors de France ne sont pas concernées.",
+   "label": "specification"
+  },
+  {
+   "id": "knowledge_document_v1-04",
+   "profil": "knowledge_document_v1",
+   "texte": "Fonctionnalité : notifications push. L'application doit envoyer une alerte quand une commande est expédiée ; l'utilisateur peut les désactiver.",
+   "label": "specification"
+  },
+  {
+   "id": "knowledge_document_v1-05",
+   "profil": "knowledge_document_v1",
+   "texte": "Réunion du 3 mars. Présents : Anne, Léo, Sami. Décision : report de la mise en production. Action : Léo prépare le plan de test.",
+   "label": "compte_rendu"
+  },
+  {
+   "id": "knowledge_document_v1-06",
+   "profil": "knowledge_document_v1",
+   "texte": "Comité de pilotage du 12/09 — points abordés : budget, recrutement. Décidé : embauche d'un développeur. À faire : Sami publie l'offre.",
+   "label": "compte_rendu"
+  },
+  {
+   "id": "knowledge_document_v1-07",
+   "profil": "knowledge_document_v1",
+   "texte": "Point hebdomadaire de l'équipe données. Participants : 5. Décisions : abandon de l'outil X. Prochaine réunion le 20.",
+   "label": "compte_rendu"
+  },
+  {
+   "id": "knowledge_document_v1-08",
+   "profil": "knowledge_document_v1",
+   "texte": "Rétrospective du sprint 14 : ce qui a bien marché, ce qui a moins bien marché, et les trois actions retenues avec leurs responsables.",
+   "label": "compte_rendu"
+  },
+  {
+   "id": "knowledge_document_v1-09",
+   "profil": "knowledge_document_v1",
+   "texte": "Pour restaurer une sauvegarde : 1. arrêter le service ; 2. copier l'archive dans /var/restore ; 3. lancer restore.sh ; 4. redémarrer le service.",
+   "label": "procedure"
+  },
+  {
+   "id": "knowledge_document_v1-10",
+   "profil": "knowledge_document_v1",
+   "texte": "Mode opératoire de rotation des clés : générer la nouvelle clé, la publier dans le coffre, redéployer les services, révoquer l'ancienne.",
+   "label": "procedure"
+  },
+  {
+   "id": "knowledge_document_v1-11",
+   "profil": "knowledge_document_v1",
+   "texte": "Onboarding d'un nouvel arrivant : créer son compte, lui attribuer le groupe « dev », lui envoyer le guide, planifier la formation sécurité.",
+   "label": "procedure"
+  },
+  {
+   "id": "knowledge_document_v1-12",
+   "profil": "knowledge_document_v1",
+   "texte": "Pour publier une version : mettre à jour le CHANGELOG, créer l'étiquette git, lancer le pipeline de release, vérifier le paquet publié.",
+   "label": "procedure"
+  },
+  {
+   "id": "knowledge_document_v1-13",
+   "profil": "knowledge_document_v1",
+   "texte": "Post-mortem INC-207 : de 03:10 à 03:55, 12 % des paiements ont échoué. Cause : certificat expiré. Mesures : alerte d'expiration à J-30.",
+   "label": "rapport_incident"
+  },
+  {
+   "id": "knowledge_document_v1-14",
+   "profil": "knowledge_document_v1",
+   "texte": "Incident du 2 octobre : panne de la base principale pendant 40 minutes. Impact : 2 300 utilisateurs. Cause racine : disque plein.",
+   "label": "rapport_incident"
+  },
+  {
+   "id": "knowledge_document_v1-15",
+   "profil": "knowledge_document_v1",
+   "texte": "Chronologie : 14:02 alerte de latence ; 14:10 bascule sur le réplica ; 14:25 retour à la normale. Cause : requête non indexée. Actions correctives : index ajouté.",
+   "label": "rapport_incident"
+  },
+  {
+   "id": "knowledge_document_v1-16",
+   "profil": "knowledge_document_v1",
+   "texte": "Rapport d'incident sécurité : une clé d'API a été publiée dans un dépôt public. Durée d'exposition : 2 h. Clé révoquée, aucun usage frauduleux constaté.",
+   "label": "rapport_incident"
+  },
+  {
+   "id": "knowledge_document_v1-17",
+   "profil": "knowledge_document_v1",
+   "texte": "GET /api/v1/factures — paramètres : client (chaîne, obligatoire), depuis (date ISO). Réponses : 200 liste de factures ; 404 client inconnu.",
+   "label": "reference_api"
+  },
+  {
+   "id": "knowledge_document_v1-18",
+   "profil": "knowledge_document_v1",
+   "texte": "POST /auth/token. Corps : {\"identifiant\", \"mot_de_passe\"}. Renvoie 200 {\"jeton\", \"expire_dans\"} ou 401 identifiants invalides.",
+   "label": "reference_api"
+  },
+  {
+   "id": "knowledge_document_v1-19",
+   "profil": "knowledge_document_v1",
+   "texte": "Point d'accès DELETE /projets/{id} : supprime le projet. Codes : 204 supprimé, 403 droits insuffisants, 409 projet en cours d'utilisation.",
+   "label": "reference_api"
+  },
+  {
+   "id": "knowledge_document_v1-20",
+   "profil": "knowledge_document_v1",
+   "texte": "Webhook « commande.payee » : charge utile JSON avec commande_id (entier), montant_ttc (décimal), date (ISO 8601). Réessais : 3, toutes les 5 min.",
+   "label": "reference_api"
+  },
+  {
+   "id": "knowledge_document_v1-21",
+   "profil": "knowledge_document_v1",
+   "texte": "Le module de facturation doit calculer la TVA par ligne et arrondir au centime. Critère : le total TTC égale la somme des lignes TTC.",
+   "label": "specification"
+  },
+  {
+   "id": "knowledge_document_v1-22",
+   "profil": "knowledge_document_v1",
+   "texte": "Réunion de lancement du projet Atlas : présents l'équipe produit et deux clients pilotes ; décision : premier jalon le 15 janvier.",
+   "label": "compte_rendu"
+  },
+  {
+   "id": "knowledge_document_v1-23",
+   "profil": "knowledge_document_v1",
+   "texte": "Procédure de mise en maintenance : afficher la bannière, couper les tâches planifiées, attendre la fin des tâches en cours, basculer le DNS.",
+   "label": "procedure"
+  },
+  {
+   "id": "knowledge_document_v1-24",
+   "profil": "knowledge_document_v1",
+   "texte": "Incident du 9 août : le service de recherche a renvoyé des résultats vides pendant 3 h. Cause : index reconstruit à vide. Mesure : contrôle du nombre de documents avant bascule.",
+   "label": "rapport_incident"
+  }
+ ]
+}

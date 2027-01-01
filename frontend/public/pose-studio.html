@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- Pose Studio (nœud VNCCS de ComfyUI) sans ComfyUI autour : le Studio de Hermes OS loge cette page dans un cadre.
+     Son module n'attend de l'hôte que `window.comfyAPI` ; on lui donne le strict nécessaire. Rien n'est recopié du nœud :
+     il se charge depuis l'installation de ComfyUI, par le proxy `/comfy`, et suit donc ses mises à jour. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pose Studio</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c0c; color: #bbb; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #hote { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  #hote > * { flex: 1 1 auto; min-height: 0; width: 100% !important; height: 100% !important; }
+  #etat { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
+  #etat[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="hote"></div>
+<div id="etat" role="status">Chargement du mannequin…</div>
+<script>
+  "use strict";
+  const GARDE = "hermes-pose-studio-v1";
+  const rien = () => {};
+  // L'import d'une photo charge SAM3D sur la carte, hors du bail de l'ordonnanceur : refusé ici, il pourrait tuer un rendu.
+  const refusSam = () => new Response(JSON.stringify({ error: "L'import d'une photo utilise la carte graphique : fais-le dans ComfyUI, carte libre." }),
+    { status: 409, headers: { "Content-Type": "application/json" } });
+  const natif = window.fetch.bind(window);
+  window.fetch = (u, o) => (String(u?.url ?? u).includes("/vnccs/sam3d/") ? Promise.resolve(refusSam()) : natif(u, o));
+  const reglages = { addSetting: rien, getSettingValue: (_, d) => d, setSettingValue: rien };
+  window.comfyAPI = {
+    app: { sanitizeNodeName: (n) => n, ComfyApp: class {}, app: { registerExtension: rien, graph: null, canvas: null, ui: { settings: reglages }, extensionManager: { setting: { get: rien, set: rien } } } },
+    api: { UnauthorizedError: Error, PromptExecutionError: Error, ComfyApi: EventTarget,
+      api: { fetchApi: (c, o) => window.fetch(c.startsWith("/vnccs") ? c : `/comfy${c}`, o), apiURL: (c) => `/comfy${c}`, addEventListener: rien, removeEventListener: rien } },
+  };
+  const dire = (type, reste) => parent.postMessage({ source: "pose-studio", type, ...reste }, location.origin);
+  const etat = document.getElementById("etat");
+
+  (async () => {
+    const { PoseStudioWidget } = await import("/comfy/extensions/ComfyUI_VNCCS_Utils/vnccs_pose_studio.js");
+    let garde = "{}";
+    try { garde = localStorage.getItem(GARDE) || "{}"; } catch { /* navigation privée */ }
+    const donnees = { name: "pose_data", value: garde };
+    const noeud = { id: "hermes", widgets: [donnees], inputs: [], outputs: [], size: [innerWidth, innerHeight], properties: {},
+      setSize: rien, setDirtyCanvas: rien, addInput: rien, removeInput: rien, graph: null };
+    const garder = () => { try { localStorage.setItem(GARDE, donnees.value); } catch { /* quota : la pose n'est pas gardée */ } };
+    const studio = new PoseStudioWidget(noeud, { onStateChange: garder });
+    noeud.studioWidget = studio;
+    document.getElementById("hote").appendChild(studio.container);
+    await studio._viewerInitPromise;
+    studio.loadFromNode();
+    // Première ouverture : mannequin blanc sur fond blanc, le réglage du workflow H3 Image dont vient la méthode.
+    if (garde === "{}") studio.exportParams.skin_type = "dummy_white";
+    await studio.loadModel();
+    await studio.awaitReadyForCompositeCapture();
+    studio.updateCaptureCameraPreview();
+    studio.resize();
+    void studio.refreshLibrary(false);
+    // Les deux dépôts de poses déclarés par VNCCS ne se rapatriaient que depuis ComfyUI : ici, la bibliothèque restait
+    // vide (2026-12-13). Le module les met à jour en arrière-plan et recharge la liste quand il a fini.
+    void studio.autoRefreshEnabledPoseRepositories?.();
+    etat.hidden = true;
+    addEventListener("resize", () => studio.resize());
+    window.poseStudio = studio;
+
+    addEventListener("message", async (e) => {
+      if (e.origin !== location.origin || e.data?.source !== "hermes-studio") return;
+      try {
+        if (e.data.type === "format") {
+          studio.exportParams.view_width = e.data.largeur;
+          studio.exportParams.view_height = e.data.hauteur;
+          studio.updateCaptureCameraPreview();
+          return;
+        }
+        if (e.data.type !== "capturer") return;
+        await studio.awaitReadyForCompositeCapture();
+        studio.syncToNode(false, { skipCapture: false, skipCaptureUpload: true });
+        const image = studio.poseCaptures[studio.activeTab];
+        if (!image) throw new Error("le mannequin n'a rien rendu");
+        garder();
+        dire("image", { image });
+      } catch (x) { dire("erreur", { message: String(x?.message || x) }); }
+    });
+    dire("pret", {});
+  })().catch((x) => {
+    etat.textContent = `Pose Studio ne s'ouvre pas : ${x?.message || x}. ComfyUI est-il démarré ?`;
+    dire("erreur", { message: String(x?.message || x) });
+  });
+</script>
+</body>
+</html>

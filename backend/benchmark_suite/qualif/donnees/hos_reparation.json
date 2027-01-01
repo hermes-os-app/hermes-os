@@ -1,0 +1,90 @@
+{
+ "version": "1.0",
+ "genre": "code_sous_tests",
+ "description": "Petits modules avec un test qui échoue. Verdict = tests visibles + tests de régression cachés exécutés dans le bac à sable après la correction ; un test visible modifié annule le cas (mode agent).",
+ "consigne_systeme": "Tu corriges des défauts de code de façon ciblée, sans modifier les tests et sans changer le comportement documenté ailleurs.",
+ "cas": [
+  {
+   "id": "rep-01",
+   "quick": true,
+   "categorie": "arrondi",
+   "cible": "tva.py",
+   "consigne": "Le test tests_tva échoue : prix_ttc(19.99) doit valoir 23.99. Corrige tva.py pour que le prix TTC soit arrondi au centime le plus proche.",
+   "fichiers": {
+    "tva.py": "def prix_ttc(ht, taux=0.2):\n    \"\"\"Prix TTC arrondi au centime le plus proche.\"\"\"\n    return int(ht * (1 + taux) * 100) / 100\n",
+    "test_tva.py": "from tva import prix_ttc\n\ndef test_arrondi():\n    assert prix_ttc(19.99) == 23.99\n"
+   },
+   "tests_caches": {
+    "test_tva_regression.py": "from tva import prix_ttc\n\ndef test_entier():\n    assert prix_ttc(10) == 12.0\n\ndef test_petit():\n    assert prix_ttc(0.05) == 0.06\n\ndef test_taux():\n    assert prix_ttc(100, 0.055) == 105.5\n"
+   },
+   "solution_reference": {
+    "tva.py": "def prix_ttc(ht, taux=0.2):\n    return round(ht * (1 + taux), 2)\n"
+   }
+  },
+  {
+   "id": "rep-02",
+   "quick": true,
+   "categorie": "dates",
+   "cible": "dates.py",
+   "consigne": "ajouter_mois(date(2026, 11, 15), 1) plante au lieu de rendre le 15 décembre 2026 (voir test_dates.py). Corrige dates.py.",
+   "fichiers": {
+    "dates.py": "import calendar\nimport datetime\n\n\ndef ajouter_mois(d, n):\n    \"\"\"Ajoute n mois (n peut être négatif) ; le jour est ramené au dernier jour du mois si besoin.\"\"\"\n    mois = d.month + n\n    annee = d.year + mois // 12\n    mois = mois % 12\n    jour = min(d.day, calendar.monthrange(annee, mois)[1])\n    return datetime.date(annee, mois, jour)\n",
+    "test_dates.py": "import datetime\nfrom dates import ajouter_mois\n\ndef test_decembre():\n    assert ajouter_mois(datetime.date(2026, 11, 15), 1) == datetime.date(2026, 12, 15)\n"
+   },
+   "tests_caches": {
+    "test_dates_regression.py": "import datetime\nfrom dates import ajouter_mois\nD = datetime.date\n\ndef test_fin_fevrier():\n    assert ajouter_mois(D(2026, 1, 31), 1) == D(2026, 2, 28)\n\ndef test_bissextile():\n    assert ajouter_mois(D(2024, 1, 31), 1) == D(2024, 2, 29)\n\ndef test_annee_suivante():\n    assert ajouter_mois(D(2026, 12, 10), 1) == D(2027, 1, 10)\n\ndef test_negatif():\n    assert ajouter_mois(D(2026, 5, 3), -6) == D(2025, 11, 3)\n\ndef test_simple():\n    assert ajouter_mois(D(2026, 5, 3), 1) == D(2026, 6, 3)\n"
+   },
+   "solution_reference": {
+    "dates.py": "import calendar\nimport datetime\n\ndef ajouter_mois(d, n):\n    m0 = d.month - 1 + n\n    annee = d.year + m0 // 12\n    mois = m0 % 12 + 1\n    jour = min(d.day, calendar.monthrange(annee, mois)[1])\n    return datetime.date(annee, mois, jour)\n"
+   }
+  },
+  {
+   "id": "rep-03",
+   "categorie": "bornes",
+   "cible": "pagination.py",
+   "consigne": "nombre_pages(45, 20) renvoie 2 au lieu de 3 (voir test_pagination.py). Corrige pagination.py.",
+   "fichiers": {
+    "pagination.py": "def nombre_pages(total, taille):\n    \"\"\"Nombre de pages nécessaires pour `total` éléments, `taille` par page.\"\"\"\n    return total // taille\n",
+    "test_pagination.py": "from pagination import nombre_pages\n\ndef test_page_partielle():\n    assert nombre_pages(45, 20) == 3\n"
+   },
+   "tests_caches": {
+    "test_pagination_regression.py": "from pagination import nombre_pages\n\ndef test_exact():\n    assert nombre_pages(40, 20) == 2\n\ndef test_vide():\n    assert nombre_pages(0, 20) == 0\n\ndef test_un():\n    assert nombre_pages(1, 20) == 1\n"
+   },
+   "solution_reference": {
+    "pagination.py": "def nombre_pages(total, taille):\n    return -(-total // taille)\n"
+   }
+  },
+  {
+   "id": "rep-04",
+   "categorie": "analyse",
+   "cible": "csvlite.py",
+   "consigne": "lire_ligne coupe à tort les champs entre guillemets qui contiennent une virgule (voir test_csvlite.py). Corrige csvlite.py en respectant le format CSV standard.",
+   "fichiers": {
+    "csvlite.py": "def lire_ligne(ligne):\n    \"\"\"Découpe une ligne CSV (séparateur virgule) en champs, espaces de tête retirés.\"\"\"\n    return [c.strip() for c in ligne.split(\",\")]\n",
+    "test_csvlite.py": "from csvlite import lire_ligne\n\ndef test_guillemets():\n    assert lire_ligne('a,\"b,c\",d') == ['a', 'b,c', 'd']\n"
+   },
+   "tests_caches": {
+    "test_csvlite_regression.py": "from csvlite import lire_ligne\n\ndef test_espaces():\n    assert lire_ligne('x, y') == ['x', 'y']\n\ndef test_guillemets_doubles():\n    assert lire_ligne('\"a \"\"q\"\" b\",2') == ['a \"q\" b', '2']\n\ndef test_simple():\n    assert lire_ligne('1,2,3') == ['1', '2', '3']\n"
+   },
+   "solution_reference": {
+    "csvlite.py": "import csv\n\ndef lire_ligne(ligne):\n    return next(csv.reader([ligne], skipinitialspace=True))\n"
+   }
+  },
+  {
+   "id": "rep-05",
+   "categorie": "etat_partage",
+   "cible": "panier.py",
+   "consigne": "Deux paniers créés sans argument partagent leurs articles (voir test_panier.py). Corrige panier.py.",
+   "fichiers": {
+    "panier.py": "class Panier:\n    def __init__(self, articles=[]):\n        self.articles = articles\n\n    def ajouter(self, article):\n        self.articles.append(article)\n\n    def total(self):\n        return len(self.articles)\n",
+    "test_panier.py": "from panier import Panier\n\ndef test_independants():\n    a, b = Panier(), Panier()\n    a.ajouter('pomme')\n    assert b.articles == []\n"
+   },
+   "tests_caches": {
+    "test_panier_regression.py": "from panier import Panier\n\ndef test_initial():\n    assert Panier(['x']).articles == ['x']\n\ndef test_total():\n    p = Panier()\n    p.ajouter('a'); p.ajouter('b')\n    assert p.total() == 2\n"
+   },
+   "solution_reference": {
+    "panier.py": "class Panier:\n    def __init__(self, articles=None):\n        self.articles = list(articles) if articles else []\n    def ajouter(self, article):\n        self.articles.append(article)\n    def total(self):\n        return len(self.articles)\n"
+   }
+  }
+ ]
+}

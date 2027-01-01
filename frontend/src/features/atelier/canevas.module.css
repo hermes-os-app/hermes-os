@@ -1,0 +1,149 @@
+/* Le canevas de l'Atelier et de l'Arsenal (maquette validée le 2026-11-14, .scratch/factory-v4/atelier-canevas.html).
+   Les couleurs viennent du thème Omarchy (variables --hermes-*), jamais d'une valeur en dur. */
+.page { display: grid; gap: 10px; min-width: 0; }
+.enPlan { grid-template-rows: auto minmax(0, 1fr); height: calc(100vh - var(--bar-h, 48px) - var(--foot-h, 0px) - 24px); min-height: 520px; }
+
+/* ── la barre : présentation, tableaux, échelle ─────────────────────────── */
+.barre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.aller { display: flex; flex-wrap: wrap; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.aller button, .outils button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--hermes-muted); font-size: 0.875rem; white-space: nowrap; cursor: pointer;
+}
+.aller button:hover, .outils button:hover { color: var(--hermes-text-bright, var(--hermes-text)); background: color-mix(in srgb, var(--hermes-text) 7%, transparent); }
+.aller button[aria-current] { color: var(--hermes-text-bright, var(--hermes-text)); background: color-mix(in srgb, var(--hermes-text) 9%, transparent); }
+.aller i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+.aller small { font: 600 0.8125rem var(--f-mono); color: var(--hermes-text); }
+.aller small em { font: 400 0.8125rem var(--f-texte, inherit); color: var(--hermes-muted); }
+.enPlan .aller small em { display: none; }
+.outils { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.zoom { display: inline-flex; align-items: center; margin-left: 6px; }
+.zoom button { padding: 0 10px; font-family: var(--f-mono); }
+
+/* ── le plan ────────────────────────────────────────────────────────────── */
+.monde { min-width: 0; }
+.enPlan .monde {
+  position: relative; overflow: hidden; cursor: grab; isolation: isolate; border-radius: 14px; border: 1px solid var(--hermes-border);
+  background: radial-gradient(1200px 700px at 50% 35%, color-mix(in srgb, var(--hermes-sodium) 6%, transparent), transparent 70%), var(--hermes-bg-deep);
+}
+.enPlan .tire { cursor: grabbing; }
+.enPlan .plan { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.enPlan .direct { transition: none; }
+.grille {
+  position: absolute; inset: -3000px; pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--hermes-text) 13%, transparent) 1px, transparent 1.3px);
+  background-size: 20px 20px; background-position: 10px 10px;
+}
+.liens { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.liens path { fill: none; stroke-linecap: round; }
+.fond { stroke: color-mix(in srgb, var(--hermes-text) 10%, transparent); stroke-width: 3; }
+/* Vingt pas par seconde, moins d'un pixel chacun : l'œil voit le même courant, et l'Arsenal passe de 24 % à 11 % d'un cœur
+   (chaque image redessine toute la surface des fils). */
+.flot { stroke-width: 3; stroke-dasharray: 1 18; animation: flot 1.1s steps(22) infinite; }
+.k1 { stroke: var(--hermes-sodium); }
+.k0 { stroke: color-mix(in srgb, var(--hermes-glacier) 70%, transparent); }
+.k2 { stroke: var(--hermes-gold); stroke-dasharray: 6 10; animation-direction: reverse; }
+.etiquetteLien { font: 500 0.8125rem var(--f-texte, sans-serif); fill: var(--hermes-muted); }
+@keyframes flot { to { stroke-dashoffset: -19; } }
+@media (prefers-reduced-motion: reduce) { .flot { animation: none; } .enPlan .plan { transition: none; } }
+
+/* ── un tableau ─────────────────────────────────────────────────────────── */
+.noeud { --c: var(--hermes-sodium); min-width: 0; }
+.noeud[hidden], .corps[hidden] { display: none; }
+.enPlan .noeud {
+  position: absolute; border-radius: 14px; cursor: auto; background: var(--hermes-surface);
+  border: 1px solid color-mix(in srgb, var(--hermes-text) 12%, transparent);
+  box-shadow: 0 18px 40px -24px var(--hermes-bg-deep);
+}
+.enPlan .sel { border-color: color-mix(in srgb, var(--c) 65%, transparent); }
+.enPlan .glisse { border-color: var(--c); box-shadow: 0 40px 80px -30px var(--hermes-bg-deep), 0 0 60px -24px var(--c); }
+.tete { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.enPlan .tete {
+  height: 48px; padding: 0 8px 0 16px; cursor: grab; user-select: none; border-radius: 14px 14px 0 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--hermes-text) 8%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 12%, transparent), transparent 55%);
+}
+.enPlan .glisse .tete { cursor: grabbing; }
+.pastille { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.titre { font: 600 1rem var(--f-titre, inherit); color: var(--hermes-text-bright, var(--hermes-text)); white-space: nowrap; }
+.sous { flex: 1 1 auto; min-width: 0; font-size: 0.875rem; color: var(--hermes-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plier { flex: none; margin-left: auto; width: 34px; height: 34px; border-radius: 8px; color: var(--hermes-muted); background: transparent; border: 0; font-size: 1.125rem; cursor: pointer; }
+.plier:hover { color: var(--hermes-text); background: color-mix(in srgb, var(--hermes-text) 9%, transparent); }
+.corps { container-type: inline-size; }
+.enPlan .corps { padding: 18px; max-height: calc(var(--h) - 48px); overflow: auto; overscroll-behavior: contain; }
+.enPlan .replie .corps { display: none; }
+.enPlan .replie .tete { border-bottom: 0; border-radius: 14px; }
+.prise { position: absolute; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--hermes-bg-deep); border: 2px solid var(--c); }
+.e { left: -7px; }
+.s { right: -7px; }
+.poignee {
+  position: absolute; right: 3px; bottom: 3px; width: 18px; height: 18px; cursor: nwse-resize; opacity: 0.5;
+  background: linear-gradient(135deg, transparent 50%, var(--hermes-muted) 50% 58%, transparent 58% 70%, var(--hermes-muted) 70% 78%, transparent 78%);
+}
+
+/* vu de loin : le titre et le chiffre, à une taille constante à l'écran quelle que soit l'échelle */
+.enPlan .loin .tete { display: none; }
+.fiche {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4px * var(--inv)); width: 100%; height: 100%;
+  padding: calc(6px * var(--inv)); border: 0; border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 12%, transparent), transparent 60%);
+  color: var(--hermes-text-bright, var(--hermes-text)); text-align: center; cursor: pointer;
+}
+.fiche:hover { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.fiche span { font: 600 calc(1rem * var(--inv)) / 1.15 var(--f-titre, inherit); }
+.fiche b { font: 600 calc(1.75rem * var(--inv)) / 1 var(--f-mono); }
+.fiche small { font-size: calc(0.8125rem * var(--inv)); line-height: 1.2; color: var(--hermes-muted); }
+.fiche:focus-visible { outline: calc(2px * var(--inv)) solid var(--hermes-sodium); }
+.fiche .ton_a, .aller .ton_a { color: var(--hermes-alarm); }
+.fiche .ton_v, .aller .ton_v { color: var(--ember, var(--hermes-sodium)); }
+
+.minicarte {
+  position: absolute; right: 12px; bottom: 12px; width: 180px; height: 108px; border-radius: 10px; z-index: 40; overflow: hidden;
+  background: color-mix(in srgb, var(--hermes-elevated) 88%, transparent); border: 1px solid var(--hermes-border); opacity: 0.55; transition: opacity 0.15s;
+}
+.minicarte:hover { opacity: 1; }
+.minicarte button { position: absolute; border-radius: 2px; border: 0; padding: 0; background: color-mix(in srgb, var(--c) 50%, transparent); }
+.cadre { position: absolute; border: 1px solid color-mix(in srgb, var(--hermes-text) 70%, transparent); border-radius: 3px; pointer-events: none; }
+@media (max-width: 1900px) { .minicarte { display: none; } }
+
+/* ── la liste : un tableau à la fois, dans le fil normal de la page ─────── */
+.enListe { grid-template-columns: 296px minmax(0, 1fr); align-items: start; gap: 28px; padding-bottom: 40px; }
+.enListe .barre { position: sticky; top: 12px; flex-direction: column; align-items: stretch; gap: 14px; }
+.enListe .aller { flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+.enListe .aller button { min-height: 44px; justify-content: flex-start; text-align: left; border-left: 2px solid transparent; border-radius: 0 8px 8px 0; font-size: 0.9375rem; }
+.enListe .aller button[aria-current] { border-left-color: var(--c); }
+.enListe .aller small { margin-left: auto; white-space: nowrap; }
+.enListe .monde { max-width: 1680px; }
+.enListe .tete { padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid var(--hermes-border); }
+.enListe .titre { font-size: 1.375rem; }
+
+/* ── le contenu, quelle que soit la présentation ───────────────────────── */
+/* Les commandes « petites » du thème font 30 px : ici, 32 px au moins à la souris, 44 px au doigt. */
+.corps :global(.b-bouton.s) { min-height: 32px; }
+.corps :global(.b-champ:not(textarea)), .corps select, .corps input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { min-height: 32px; }
+.corps :global(.b-champ), .corps :global(.b-champ) input { font-family: var(--f-texte, inherit); font-weight: 400; font-size: 0.875rem; }
+.corps input[type="checkbox"], .corps input[type="radio"] { width: 18px; height: 18px; flex: none; accent-color: var(--ember, var(--hermes-sodium)); }
+/* la vue de la chaîne de travail, pensée pour une page entière, tient dans son tableau */
+.enPlan .corps :global(.chantier-racine) { height: calc(var(--h) - 48px - 36px) !important; min-height: 0 !important; }
+
+@media (max-width: 900px) {
+  .enListe { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .enListe .barre { position: static; }
+  .enListe .aller { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .enListe .aller button { min-height: 56px; border: 1px solid var(--hermes-border); border-radius: 8px; padding: 8px 10px; flex-wrap: wrap; gap: 2px 8px; white-space: normal; }
+  .enListe .aller button[aria-current] { border-color: var(--c); }
+  .enListe .aller small { width: 100%; margin-left: 15px; white-space: normal; }
+  .noeud { scroll-margin-top: 12px; }
+  .enListe .sous { white-space: normal; }
+  .enListe .tete { flex-wrap: wrap; }
+  .corps :global(.b-bouton), .corps :global(.b-bouton.s), .corps :global(.b-champ:not(textarea)), .corps select,
+  .corps input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .corps :global(.b-seg button) { min-height: 44px; }
+  .corps :global(.chantier-racine) { height: auto !important; min-height: 0 !important; }
+}
+
+/* `b-champ` posé directement sur un champ n'a ni bord ni fond (il est fait pour envelopper) : un formulaire ne montrait que
+   du texte flottant. Ici, tout champ a son cadre. */
+.corps input:global(.b-champ), .corps select:global(.b-champ), .corps textarea:global(.b-champ) {
+  padding: 6px 10px; border: 1px solid var(--hermes-border-bright, var(--hermes-border)); border-radius: 6px; background: var(--hermes-bg-deep);
+  color: var(--hermes-text-bright, var(--hermes-text)); font: 400 0.875rem var(--f-texte, inherit); line-height: 1.45;
+}
+.corps input:global(.b-champ):focus-visible, .corps select:global(.b-champ):focus-visible, .corps textarea:global(.b-champ):focus-visible { outline: 2px solid var(--ember, var(--hermes-sodium)); outline-offset: 1px; }

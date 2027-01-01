@@ -1,0 +1,15 @@
+[Unit]
+Description=Hermes OS Laya (System 1 routing classifier, CPU)
+After=hermes-os-backend.service
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=%h/.local/bin/hermes-os-laya
+Restart=on-failure
+RestartSec=5
+# CPU only, ~2.4 GiB RSS measured; never competes for VRAM.
+Nice=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,329 @@
+# Rôles opérationnels de la Software Factory — registre unique.
+#
+# Un rôle dit une RESPONSABILITÉ (ce qu'on attend, ce qui prouve, ce qui est
+# permis). Il ne choisit PAS le modèle : `type_tache` et `role_routage`
+# orientent le routeur existant (`config/models.yaml`), qui reste seul à
+# décider du modèle, de la fenêtre servie et de l'admission.
+#
+# Quatre vocabulaires distincts, jamais confondus :
+#   - `id`                : rôle opérationnel Factory (ce fichier) ;
+#   - `phase_relais`      : phase du relais de mission (backend/mission/relais.py) ;
+#   - `type_tache`        : TaskType du routeur (clés de `routing:` dans models.yaml) ;
+#   - `role_routage`      : rôle d'exécution de models.yaml (préférence, pas garantie) ;
+#   - `role_qualification`: rôle mesuré par la qualification des modèles (benchmark_suite/qualif/roles.yaml).
+#
+# `profil_contexte` est un profil de backend/runtime/context_policy.py. Tous
+# les rôles passent par Hermes Agent, qui exige ≥ 64k servis (sous ce seuil
+# les schémas d'outils sont tronqués) : d'où `deep-agent` partout, sauf
+# demande explicite de fenêtre longue.
+#
+# `segments` : ce que le contexte du rôle DOIT contenir (obligatoire) et
+# peut contenir (facultatif). Un segment obligatoire absent ou trop grand
+# refuse l'exécution — jamais un prompt amputé en silence.
+#
+# `sortie` : format attendu de la réponse du rôle. Les revues commencent par
+# exactement `VERDICT: PASS` ou `VERDICT: CHANGES` (contrat ZazenCodes).
+
+schema: 1
+max_reprises: 2   # reprises du constructeur après le premier cycle (MAX_RESUMES)
+# Spécification à ce nombre de critères ou moins : pas de planification
+# séparée, un seul nœud de construction (0 = toujours planifier).
+parcours_court_max_criteres: 2
+# Revue par lot (opt-in, coûte du GPU) : pendant la construction tâche par tâche, CODE_REVIEW relit le diff de chaque
+# lot de `revue_par_lot_taille` tâches réussies, au lieu d'attendre la fin du plan. Un CHANGES déclenche une seule
+# réparation ciblée par lot. Les revues finales du cycle restent inchangées.
+revue_par_lot: false
+revue_par_lot_taille: 2
+# Skills dont le texte entier part dans le prompt du rôle, selon la recette (`toutes`, `visuel` pour une interface, ou l'id de la
+# recette). Audit du 2026-11-06 sur 576 sessions : 37 % des constructeurs ouvraient un skill, presque seulement sur des sites, et
+# `security-audit` n'a été lu qu'une revue sur huit. `skills:` de chaque rôle reste la suggestion ; ceci ne dépend plus du modèle.
+skills_imposes:
+  toutes:
+    # Grille de `config/factory_skills/` : `security-audit` entier (22 Ko) a fait passer la revue de m7 de 216 à 758 s, pour un PASS.
+    SECURITY_REVIEW: [revue-securite]
+  visuel:
+    FACTORY_BUILDER: [claude-design]
+    UI_REVIEW: [impeccable]
+  site_statique:
+    FACTORY_BUILDER: [static-site-build]
+  correction:
+    FACTORY_BUILDER: [diagnosing-bugs]
+    TARGETED_REPAIR: [diagnosing-bugs]
+
+roles:
+  - id: MISSION_PLANNING
+    responsabilite: Décomposer la spécification en tâches ordonnées, dépendances explicites, sans étape indispensable manquante.
+    declenchement: chaque_travail
+    etat: SPECIFIED
+    phase_relais: planification
+    type_tache: planning
+    role_routage: orchestrator
+    role_qualification: mission_planning
+    profil_contexte: deep-agent
+    permissions: lecture
+    skills: [writing-plans, codebase-inspection]
+    outils: [memory_project_brief, knowledge_search, files_list]
+    segments:
+      obligatoires: [objectif, specification, workspace]
+      facultatifs: [connaissances, conventions_projet, images, contraintes]
+    sortie: plan_json
+    criteres_reussite: [graphe acyclique, chaque tâche a un critère de validation, aucune tâche hors périmètre]
+    preuves_requises: [plan persisté]
+
+  - id: SPEC_WRITER
+    responsabilite: Écrire une spécification vérifiable — contexte, exigences, critères d'acceptation observables, périmètre exclu, hypothèses.
+    declenchement: chaque_travail
+    etat: TRIAGED
+    phase_relais: planification
+    type_tache: writing
+    role_routage: standard_qualite
+    role_qualification: spec_writer
+    profil_contexte: deep-agent
+    permissions: lecture
+    skills: [codebase-inspection, web-design-guidelines]
+    outils: [knowledge_search, memory_project_brief, files_list, files_read]
+    segments:
+      obligatoires: [objectif, demande, workspace]
+      facultatifs: [connaissances, conventions_projet, contraintes, images]
+    sortie: specification_markdown
+    criteres_reussite: [au moins un critère d'acceptation vérifiable, périmètre exclu explicite, hypothèses listées]
+    preuves_requises: [spécification persistée]
+
+  - id: TEST_DESIGNER
+    responsabilite: Écrire, avant le code, les tests d'acceptation exécutables qui prouvent chaque critère.
+    declenchement: selon_complexite
+    etat: PLANNED
+    phase_relais: planification
+    type_tache: verification
+    role_routage: reasoning
+    role_qualification: test_designer
+    profil_contexte: deep-agent
+    permissions: lecture
+    skills: [tdd]
+    outils: [files_list, files_search]
+    segments:
+      obligatoires: [objectif, demande, specification, criteres]
+      facultatifs: [plan, workspace, conventions_projet, echec]
+    sortie: tests_acceptation
+    criteres_reussite: [chaque critère a un test, comportement visible seulement]
+    preuves_requises: [tests posés sur le disque]
+
+  - id: FACTORY_BUILDER
+    responsabilite: Construire les modifications autorisées dans le workspace et rendre compte des changements, commandes et résultats.
+    declenchement: chaque_construction
+    etat: BUILDING
+    phase_relais: execution
+    type_tache: code_generation
+    role_routage: code_agentic
+    role_qualification: factory_builder
+    profil_contexte: deep-agent
+    permissions: ecriture_workspace
+    skills: [tdd, verification-before-completion, static-site-build, ui-ux-pro-max, claude-design]
+    outils: [knowledge_search, memory_project_brief, verification_runners, verification_run, dependencies_fetch, files_search]
+    segments:
+      obligatoires: [objectif, demande, specification, criteres, workspace]
+      facultatifs: [skills, acceptation, connaissances, plan, carte_projet, validations, findings, conventions_projet, images, rendu]
+    sortie: rapport_construction
+    criteres_reussite: [modifications présentes sur le disque, validations exécutées]
+    preuves_requises: [diff du workspace, sorties de validation]
+
+  - id: CODE_REVIEW
+    # B1 (2026-11-14) : ARCHITECTURE_INTEGRATION_REVIEW y est fondue, pour les dépôts existants.
+    responsabilite: Exactitude, régressions, robustesse et conventions du code modifié — exécute les validations ; dans un dépôt existant, compatibilité avec les contrats et les modules voisins.
+    declenchement: chaque_revue_logicielle
+    etat: REVIEWING
+    phase_relais: verification
+    type_tache: code_analysis
+    role_routage: code
+    role_qualification: code_review
+    profil_contexte: deep-agent
+    permissions: lecture
+    skills: [simplify-code, receiving-code-review]
+    outils: [verification_run, files_diff, files_search]
+    revue: true
+    segments:
+      obligatoires: [specification, criteres, changements, workspace]
+      facultatifs: [skills, conventions_projet, diff, revue_precedente, validations, images]
+    sortie: verdict
+    criteres_reussite: [verdict en première ligne, chaque finding situé]
+    preuves_requises: [verdict persisté]
+
+  - id: SECURITY_REVIEW
+    responsabilite: Sécurité, autorisations, secrets, frontières de données et dépendances sensibles introduites par le changement.
+    declenchement: chaque_revue_logicielle
+    etat: REVIEWING
+    phase_relais: verification
+    type_tache: verification
+    role_routage: security
+    role_qualification: security_review
+    profil_contexte: deep-agent
+    permissions: lecture
+    skills: [security-audit]
+    outils: [files_search, files_diff, dependencies_status]
+    revue: true
+    segments:
+      obligatoires: [specification, changements, workspace]
+      facultatifs: [skills, diff, revue_precedente]
+    sortie: verdict
+    criteres_reussite: [verdict en première ligne, problèmes préexistants en notes]
+    preuves_requises: [verdict persisté]
+
+  - id: UI_REVIEW
+    # B1 (2026-11-14) : UX_REVIEW y est fondue ; parcours et états se jugent sur le même rendu, par le même modèle de vision.
+    responsabilite: Rendu, cohérence visuelle, interactions, responsive, parcours, états chargement/vide/erreur et accessibilité des écrans modifiés.
+    declenchement: si_interface
+    etat: REVIEWING
+    phase_relais: verification
+    type_tache: verification
+    role_routage: vision
+    role_qualification: ui_review
+    profil_contexte: deep-agent
+    permissions: lecture
+    skills: [web-design-guidelines, ui-ux-pro-max, playwright-cli]
+    outils: [files_read, files_list, files_diff]
+    revue: true
+    segments:
+      obligatoires: [specification, changements, workspace]
+      facultatifs: [skills, diff, revue_precedente, demande, images, rendu]
+    sortie: verdict
+    criteres_reussite: [verdict en première ligne]
+    preuves_requises: [verdict persisté]
+
+  - id: FAILURE_DIAGNOSIS
+    responsabilite: Établir la cause d'un échec ou des findings bloquants à partir des preuves, pas du dernier message.
+    declenchement: sur_echec
+    etat: NEEDS_REPAIR
+    phase_relais: reparation
+    type_tache: reasoning
+    role_routage: reasoning
+    role_qualification: failure_diagnosis
+    profil_contexte: deep-agent
+    permissions: lecture
+    skills: [diagnosing-bugs, python-debugpy, node-inspect-debugger]
+    outils: [verification_run, files_diff, files_search]
+    segments:
+      obligatoires: [objectif, specification, echec]
+      facultatifs: [diff, changements, validations]
+    sortie: diagnostic
+    criteres_reussite: [cause nommée, preuve citée]
+    preuves_requises: [diagnostic persisté]
+
+  - id: TARGETED_REPAIR
+    responsabilite: Corriger le défaut identifié, dans le périmètre autorisé, et rejouer les validations.
+    declenchement: apres_diagnostic
+    etat: BUILDING
+    phase_relais: reparation
+    type_tache: code_refactor
+    role_routage: code_agentic
+    role_qualification: targeted_repair
+    profil_contexte: deep-agent
+    permissions: ecriture_workspace
+    skills: [diagnosing-bugs, verification-before-completion, tdd]
+    outils: [verification_run, files_diff, files_search]
+    segments:
+      obligatoires: [objectif, specification, criteres, findings, workspace]
+      facultatifs: [skills, acceptation, diff, diagnostic, carte_projet, validations, demande, images, rendu]
+    sortie: rapport_construction
+    criteres_reussite: [chaque finding bloquant traité, validations rejouées]
+    preuves_requises: [diff du workspace, sorties de validation]
+
+  - id: EVIDENCE_AUDIT
+    responsabilite: Confronter spécification, changements, validations et verdicts — traçabilité du résultat avant décision.
+    declenchement: avant_decision
+    etat: AUDITING
+    phase_relais: verification
+    type_tache: verification
+    role_routage: reasoning
+    role_qualification: evidence_audit
+    profil_contexte: deep-agent
+    permissions: lecture
+    skills: [verification-before-completion, pre-commit-verification]
+    outils: [files_diff, files_stat, verification_run]
+    revue: true
+    segments:
+      obligatoires: [specification, criteres, changements, validations, verdicts]
+      facultatifs: [diff]
+    sortie: verdict
+    criteres_reussite: [verdict en première ligne, chaque critère confronté à une preuve]
+    preuves_requises: [verdict persisté]
+
+  # Sous-agents de Jarvis mobile : en lecture seule, ils rendent des constats. Hors du parcours d'un travail.
+  - id: JARVIS_CHERCHEUR
+    responsabilite: Trouver des sources fiables sur l'objectif et en extraire des faits sourcés.
+    declenchement: jarvis
+    etat: BUILDING
+    phase_relais: execution
+    type_tache: research
+    role_routage: standard
+    role_qualification: spec_writer
+    profil_contexte: deep-agent
+    permissions: lecture
+    segments:
+      obligatoires: [objectif]
+    sortie: rapport_construction
+    criteres_reussite: [chaque constat cite une source lue]
+    preuves_requises: [section Constats rendue]
+
+  - id: JARVIS_ANALYSTE
+    responsabilite: Lire les documents et le code du projet et en extraire des faits sourcés.
+    declenchement: jarvis
+    etat: BUILDING
+    phase_relais: execution
+    type_tache: code_analysis
+    role_routage: standard
+    role_qualification: spec_writer
+    profil_contexte: deep-agent
+    permissions: lecture
+    segments:
+      obligatoires: [objectif]
+    sortie: rapport_construction
+    criteres_reussite: [chaque constat cite un fichier et une ligne lus]
+    preuves_requises: [section Constats rendue]
+
+  - id: JARVIS_VERIFICATEUR
+    responsabilite: Vérifier chaque affirmation sur sa source, sans connaître les conclusions des autres.
+    declenchement: jarvis
+    etat: BUILDING
+    phase_relais: execution
+    type_tache: verification
+    role_routage: standard
+    role_qualification: spec_writer
+    profil_contexte: deep-agent
+    permissions: lecture
+    segments:
+      obligatoires: [objectif]
+    sortie: rapport_construction
+    criteres_reussite: [chaque affirmation est confirmée ou écartée sur sa source]
+    preuves_requises: [section Constats rendue]
+
+  - id: JARVIS_ASSISTANT
+    responsabilite: Répondre à une demande ponctuelle de l'opérateur avec des outils de lecture.
+    declenchement: jarvis
+    etat: BUILDING
+    phase_relais: execution
+    type_tache: research
+    role_routage: standard
+    role_qualification: spec_writer
+    profil_contexte: deep-agent
+    permissions: lecture
+    segments:
+      obligatoires: [objectif]
+    sortie: rapport_construction
+    criteres_reussite: [répond à la demande sans rien modifier]
+    preuves_requises: [réponse persistée]
+
+  - id: JARVIS_SYNTHETISEUR
+    responsabilite: Rédiger le résultat final à partir des seuls constats vérifiés, en disant ce qui manque.
+    declenchement: jarvis
+    etat: BUILDING
+    phase_relais: execution
+    type_tache: writing
+    role_routage: standard
+    role_qualification: spec_writer
+    profil_contexte: deep-agent
+    permissions: lecture
+    segments:
+      obligatoires: [objectif]
+    sortie: rapport_construction
+    criteres_reussite: [aucun fait absent des constats]
+    preuves_requises: [synthèse persistée]

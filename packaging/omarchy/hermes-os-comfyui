@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="${HERMES_COMFYUI_ROOT:-}"
+PYTHON="${HERMES_COMFYUI_PYTHON:-python3}"
+
+if [[ -z "$ROOT" || ! -f "$ROOT/main.py" ]]; then
+  echo "Hermes OS ComfyUI: définir HERMES_COMFYUI_ROOT vers l'installation ComfyUI" >&2
+  exit 1
+fi
+
+# Les nœuds de Hermes OS (sauvegarde du conditionnement de H3) viennent du dépôt : le lanceur est un lien vers lui.
+ICI="$(dirname "$(readlink -f "$0")")"
+CHEMINS="$ICI/../comfyui/chemins.yaml"
+
+cd "$ROOT"
+# HERMES_COMFYUI_ARGS : options en plus (dossier de sortie, attention…), découpées sur les espaces. Entre guillemets
+# dans ~/.config/hermes-os/environment : `hermes-os-session` lit ce fichier avec bash (`source`), où une valeur à espace
+# sans guillemets devient une commande ; `set -e` arrêtait alors le lanceur et l'application ne s'ouvrait plus
+# (2026-11-14). systemd retire les guillemets : ce script reçoit la même valeur.
+read -r -a EXTRA <<< "${HERMES_COMFYUI_ARGS:-}"
+exec "$PYTHON" main.py --listen "${HERMES_COMFYUI_HOST:-127.0.0.1}" --port "${HERMES_COMFYUI_PORT:-8188}" --extra-model-paths-config "$CHEMINS" "${EXTRA[@]}"

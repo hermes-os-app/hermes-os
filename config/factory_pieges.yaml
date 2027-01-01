@@ -1,0 +1,48 @@
+# Pièges connus de la Factory : un motif (regex, insensible à la casse) cherché dans le problème confié à la réparation
+# (sortie des tests, contrôle de la porte de fin), et le conseil ajouté au problème quand il apparaît.
+#
+# Pourquoi : Carnet (fact_964a5dc0666f, 2026-10-30), t4 — une route d'import déclarait un corps JSON et des champs
+# File/Form ; FastAPI ne lit pas les deux, le JSON arrivait à None, et le modèle a tourné une heure autour. L'indice est
+# venu de l'opérateur. Band-Aider (harnais pour petits modèles locaux) fait de même : un défaut reconnu reçoit sa
+# consigne au lieu d'une nouvelle exploration. Chaque entrée naît d'un incident ou d'un défaut courant documenté ; une
+# entrée qui ne sert jamais se retire.
+pieges:
+  - id: fastapi_json_et_form
+    motif: "422 Unprocessable|payload['\"]?\\s*[:=]\\s*['\"]?None|Form\\(|UploadFile|python-multipart"
+    conseil: >-
+      FastAPI ne lit pas dans la même route un corps JSON (Body/modèle pydantic) et des champs File/Form : le JSON arrive
+      à None ou la requête rend 422. Deux routes distinctes, ou un seul paramètre `request: Request` et un choix selon
+      `request.headers["content-type"]` (`await request.json()` / `await request.form()`).
+  - id: sqlite_table_absente
+    motif: "no such table"
+    conseil: >-
+      Les tables ne sont pas créées : appelle la création du schéma au démarrage (lifespan de l'application) et dans la
+      fixture de test, sur une base temporaire propre à chaque test.
+  - id: sqlite_verrou
+    motif: "database is locked"
+    conseil: >-
+      Une session SQLite par requête, `check_same_thread=False`, et des sessions fermées après usage ; en test, une base
+      temporaire par test plutôt qu'un fichier partagé.
+  - id: serveur_dans_les_tests
+    motif: "Address already in use|EADDRINUSE"
+    conseil: >-
+      Ne lance pas de serveur dans les tests : `fastapi.testclient.TestClient(app)` (ou supertest côté Node) appelle
+      l'application sans port.
+  - id: fixture_absente
+    motif: "fixture '[\\w-]+' not found"
+    conseil: "Déclare la fixture dans `tests/conftest.py` pour qu'elle soit visible de tous les fichiers de tests."
+  - id: chemin_relatif
+    motif: "does not exist|No such file or directory|TemplateNotFound"
+    conseil: >-
+      Un chemin relatif dépend du dossier de lancement : construis-le depuis le fichier (`Path(__file__).resolve().parent`)
+      ; les tests tournent depuis la racine du projet.
+  - id: jwt_signature
+    motif: "InvalidSignatureError|DecodeError|Signature verification failed|ExpiredSignatureError"
+    conseil: >-
+      Même clé et même algorithme à l'encodage et au décodage du jeton ; en test, fixe la clé par variable
+      d'environnement avant d'importer l'application, et une expiration assez longue.
+  - id: avertissement_n_est_pas_erreur
+    motif: "DeprecationWarning"
+    conseil: >-
+      Un avertissement de dépréciation n'est pas un échec : ne change ni de bibliothèque ni de version pour le faire
+      taire ; corrige seulement les erreurs et les tests rouges.

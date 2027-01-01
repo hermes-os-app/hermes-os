@@ -1,0 +1,12 @@
+# Relaie le port public (8099) vers le service réel (18099), qu'il démarre et garde en vie tant qu'il sert.
+[Unit]
+Description=Hermes OS Decide (GLiNER2.5-Decide, routage System 1, CPU) — relais à la demande
+Requires=hermes-os-decide.service
+After=hermes-os-decide.service
+
+[Service]
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=${HERMES_VEILLE_S} 127.0.0.1:18099
+# 30 s, pas 900 (décision de l'opérateur, 2026-11-15) : Decide garde 3,2 Gio de RAM éveillé, et Gyro, refusé pour 0,7 à
+# 1,3 Gio près, en a besoin. Un message après la veille attend le chargement de GLiNER (~10 s).
+Environment=HERMES_VEILLE_S=30

@@ -1,0 +1,35 @@
+# qwen3-embedding-8b-4k — role embedding, remplace qwen3-embedding:0.6b
+# comme role assigne dans config/models.yaml (2026-09-17). L'ancien tag
+# n'etait de toute facon plus installe sur cette machine au moment de
+# cette campagne — `embedding` pointait sur un tag absent
+# (voir docs/model-selection.md, meme campagne).
+#
+# Base : Qwen/Qwen3-Embedding-8B-GGUF, architecture `qwen3`, 7,57 Md,
+# contexte natif annonce 40960, capacites embedding/tools/insert — pas
+# de `completion` : ce modele ne repond pas a /api/chat, uniquement a
+# /api/embeddings (dimension de sortie 4096). Quantification Q4_K_M —
+# 4,7 Gio sur le disque.
+#
+#   ollama pull hf.co/Qwen/Qwen3-Embedding-8B-GGUF:Q4_K_M
+#   ollama create qwen3-embedding-8b-4k -f config/modelfiles/qwen3-embedding-8b-4k.Modelfile
+#
+# ## Le palier retenu — pas le maximum, le besoin reel
+#
+# L'utilisateur a explicitement exempte les modeles d'embedding du plancher
+# de 64k : « sauf pour les modeles qui n'en ont pas la necessite ». Mesure
+# reelle du besoin : `backend/memory/semantic.py::chunk_text` decoupe par
+# blocs de 512 mots (~700 tokens), tres loin de 64k.
+#
+#   4096    : 6,84 Gio totale, 0 % deport CPU     <- retenu
+#   32768   : 10,86 Gio totale, 0 % deport CPU (mesure pour verifier que
+#             la VRAM suit bien num_ctx — voir docs/model-selection.md ;
+#             non retenu, aucun besoin reel a cette taille)
+#
+# 4096 laisse une marge large (x5-6) sur le chunk reel le plus long
+# possible sans gaspiller de VRAM sur une fenetre que rien n'utilise —
+# meme logique que `qwen3-embedding:0.6b` a 2048 avant lui (voir le
+# commentaire du role `embedding` dans config/models.yaml).
+
+FROM hf.co/Qwen/Qwen3-Embedding-8B-GGUF:Q4_K_M
+
+PARAMETER num_ctx 4096

@@ -1,0 +1,85 @@
+{
+ "version": "1.0",
+ "genre": "conception_tests",
+ "description": "Spécification d'une fonction (sans son code) ; le modèle écrit les tests. Score = part des mutants tués, ramené à 0 si un test échoue sur l'implémentation correcte (faux positif). Exécution dans le bac à sable bwrap.",
+ "consigne_systeme": "Tu es concepteur de tests. Tes tests doivent passer sur une implémentation correcte de la spécification et échouer sur toute implémentation qui s'en écarte. Couvre les cas limites que la spécification nomme.",
+ "cas": [
+  {
+   "id": "tests-01",
+   "quick": true,
+   "categorie": "bornes",
+   "module": "bornes",
+   "fonction": "clamp",
+   "signature": "clamp(x: float, lo: float, hi: float) -> float",
+   "specification": "Ramène x dans l'intervalle fermé [lo, hi] : renvoie lo si x < lo, hi si x > hi, x sinon. Lève ValueError si lo > hi. lo == hi est permis.",
+   "implementation": "def clamp(x, lo, hi):\n    if lo > hi:\n        raise ValueError(\"lo > hi\")\n    return min(max(x, lo), hi)\n",
+   "mutants": [
+    "def clamp(x, lo, hi):\n    return min(max(x, lo), hi)\n",
+    "def clamp(x, lo, hi):\n    if lo > hi:\n        raise ValueError(\"lo > hi\")\n    if x > hi:\n        return lo\n    return max(x, lo)\n",
+    "def clamp(x, lo, hi):\n    if lo > hi:\n        raise ValueError(\"lo > hi\")\n    if x < lo:\n        return x\n    return min(x, hi)\n"
+   ],
+   "tests_reference": "from bornes import clamp\ndef test_dedans():\n    assert clamp(5, 0, 10) == 5\ndef test_dessous():\n    assert clamp(-3, 0, 10) == 0\ndef test_dessus():\n    assert clamp(42, 0, 10) == 10\ndef test_egal():\n    assert clamp(7, 3, 3) == 3\ndef test_invalide():\n    try:\n        clamp(1, 5, 2)\n    except ValueError:\n        return\n    raise AssertionError(\"ValueError attendue\")\n"
+  },
+  {
+   "id": "tests-02",
+   "quick": true,
+   "categorie": "analyse",
+   "module": "duree",
+   "fonction": "parse_duree",
+   "signature": "parse_duree(texte: str) -> int",
+   "specification": "Convertit une durée écrite « XhYmZs » en secondes. Chaque partie est optionnelle mais l'ordre h, m, s est imposé : « 1h30m » → 5400, « 45s » → 45, « 2h5s » → 7205. Les espaces autour sont ignorés. Lève ValueError pour une chaîne vide ou tout autre format (« 30m1h », « 1j », « abc »).",
+   "implementation": "import re\n\ndef parse_duree(texte):\n    m = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?\", texte.strip())\n    if not texte.strip() or m is None:\n        raise ValueError(f\"durée invalide : {texte!r}\")\n    h, mi, s = (int(g) if g else 0 for g in m.groups())\n    return h * 3600 + mi * 60 + s\n",
+   "mutants": [
+    "import re\n\ndef parse_duree(texte):\n    m = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?\", texte.strip())\n    if not texte.strip() or m is None:\n        raise ValueError(f\"durée invalide : {texte!r}\")\n    h, mi, s = (int(g) if g else 0 for g in m.groups())\n    return h * 3600 + mi * 3600 + s\n",
+    "import re\n\ndef parse_duree(texte):\n    m = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?\", texte.strip())\n    if not texte.strip() or m is None:\n        raise ValueError(f\"durée invalide : {texte!r}\")\n    h, mi, s = (int(g) if g else 0 for g in m.groups())\n    return h * 3600 + mi * 60\n",
+    "import re\n\ndef parse_duree(texte):\n    m = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?\", texte.strip())\n    if m is None:\n        raise ValueError(f\"durée invalide : {texte!r}\")\n    h, mi, s = (int(g) if g else 0 for g in m.groups())\n    return h * 3600 + mi * 60 + s\n"
+   ],
+   "tests_reference": "from duree import parse_duree\ndef test_complet():\n    assert parse_duree(\"1h30m\") == 5400\ndef test_secondes():\n    assert parse_duree(\"45s\") == 45\ndef test_h_s():\n    assert parse_duree(\"2h5s\") == 7205\ndef test_espaces():\n    assert parse_duree(\"  10m \") == 600\ndef _leve(t):\n    try:\n        parse_duree(t)\n    except ValueError:\n        return True\n    return False\ndef test_invalides():\n    assert _leve(\"\")\n    assert _leve(\"30m1h\")\n    assert _leve(\"1j\")\n"
+  },
+  {
+   "id": "tests-03",
+   "categorie": "texte",
+   "module": "slug",
+   "fonction": "slugify",
+   "signature": "slugify(titre: str) -> str",
+   "specification": "Transforme un titre en identifiant d'URL : minuscules, accents retirés (« é » → « e »), toute suite de caractères non alphanumériques remplacée par un seul tiret, aucun tiret en début ni en fin. « Été 2026 : Bilan !! » → « ete-2026-bilan ».",
+   "implementation": "import re\nimport unicodedata\n\ndef slugify(titre):\n    t = unicodedata.normalize(\"NFKD\", titre).encode(\"ascii\", \"ignore\").decode(\"ascii\")\n    t = re.sub(r\"[^a-z0-9]+\", \"-\", t.lower())\n    return t.strip(\"-\")\n",
+   "mutants": [
+    "import re\n\ndef slugify(titre):\n    t = re.sub(r\"[^a-z0-9à-ÿ]+\", \"-\", titre.lower())\n    return t.strip(\"-\")\n",
+    "import re\nimport unicodedata\n\ndef slugify(titre):\n    t = unicodedata.normalize(\"NFKD\", titre).encode(\"ascii\", \"ignore\").decode(\"ascii\")\n    t = re.sub(r\"[^a-z0-9]\", \"-\", t.lower())\n    return t.strip(\"-\")\n",
+    "import re\nimport unicodedata\n\ndef slugify(titre):\n    t = unicodedata.normalize(\"NFKD\", titre).encode(\"ascii\", \"ignore\").decode(\"ascii\")\n    t = re.sub(r\"[^a-z0-9]+\", \"-\", t.lower())\n    return t\n"
+   ],
+   "tests_reference": "from slug import slugify\ndef test_exemple():\n    assert slugify(\"Été 2026 : Bilan !!\") == \"ete-2026-bilan\"\ndef test_accents():\n    assert slugify(\"Crème brûlée\") == \"creme-brulee\"\ndef test_bords():\n    assert slugify(\"--Bonjour--\") == \"bonjour\"\n"
+  },
+  {
+   "id": "tests-04",
+   "categorie": "algorithme",
+   "module": "intervalles",
+   "fonction": "fusion_intervalles",
+   "signature": "fusion_intervalles(intervalles: list[list[int]]) -> list[list[int]]",
+   "specification": "Fusionne des intervalles fermés [début, fin]. L'entrée n'est pas triée. Deux intervalles qui se chevauchent ou se touchent ([1, 2] et [2, 3]) fusionnent. Le résultat est trié par début. Liste vide → liste vide.",
+   "implementation": "def fusion_intervalles(intervalles):\n    resultat = []\n    for debut, fin in sorted(intervalles):\n        if resultat and debut <= resultat[-1][1]:\n            resultat[-1][1] = max(resultat[-1][1], fin)\n        else:\n            resultat.append([debut, fin])\n    return resultat\n",
+   "mutants": [
+    "def fusion_intervalles(intervalles):\n    resultat = []\n    for debut, fin in intervalles:\n        if resultat and debut <= resultat[-1][1]:\n            resultat[-1][1] = max(resultat[-1][1], fin)\n        else:\n            resultat.append([debut, fin])\n    return resultat\n",
+    "def fusion_intervalles(intervalles):\n    resultat = []\n    for debut, fin in sorted(intervalles):\n        if resultat and debut < resultat[-1][1]:\n            resultat[-1][1] = max(resultat[-1][1], fin)\n        else:\n            resultat.append([debut, fin])\n    return resultat\n",
+    "def fusion_intervalles(intervalles):\n    resultat = []\n    for debut, fin in sorted(intervalles):\n        if resultat and debut <= resultat[-1][1]:\n            resultat[-1][1] = fin\n        else:\n            resultat.append([debut, fin])\n    return resultat\n"
+   ],
+   "tests_reference": "from intervalles import fusion_intervalles\ndef test_vide():\n    assert fusion_intervalles([]) == []\ndef test_non_trie():\n    assert fusion_intervalles([[5, 6], [1, 2]]) == [[1, 2], [5, 6]]\ndef test_touchent():\n    assert fusion_intervalles([[1, 2], [2, 3]]) == [[1, 3]]\ndef test_inclus():\n    assert fusion_intervalles([[1, 10], [2, 3]]) == [[1, 10]]\n"
+  },
+  {
+   "id": "tests-05",
+   "categorie": "dates",
+   "module": "calendrier",
+   "fonction": "prochain_jour_ouvre",
+   "signature": "prochain_jour_ouvre(jour: datetime.date, feries: Iterable[datetime.date] = ()) -> datetime.date",
+   "specification": "Renvoie le premier jour ouvré **strictement après** `jour` : ni samedi, ni dimanche, ni l'un des jours de `feries`. Le vendredi 2 octobre 2026 donne le lundi 5 octobre 2026.",
+   "implementation": "import datetime\n\ndef prochain_jour_ouvre(jour, feries=()):\n    suivant = jour + datetime.timedelta(days=1)\n    while suivant.weekday() >= 5 or suivant in set(feries):\n        suivant += datetime.timedelta(days=1)\n    return suivant\n",
+   "mutants": [
+    "import datetime\n\ndef prochain_jour_ouvre(jour, feries=()):\n    suivant = jour + datetime.timedelta(days=1)\n    while suivant.weekday() >= 5:\n        suivant += datetime.timedelta(days=1)\n    return suivant\n",
+    "import datetime\n\ndef prochain_jour_ouvre(jour, feries=()):\n    suivant = jour\n    while suivant.weekday() >= 5 or suivant in set(feries):\n        suivant += datetime.timedelta(days=1)\n    return suivant\n",
+    "import datetime\n\ndef prochain_jour_ouvre(jour, feries=()):\n    suivant = jour + datetime.timedelta(days=1)\n    while suivant.weekday() == 6 or suivant in set(feries):\n        suivant += datetime.timedelta(days=1)\n    return suivant\n"
+   ],
+   "tests_reference": "import datetime\nfrom calendrier import prochain_jour_ouvre\nD = datetime.date\ndef test_vendredi():\n    assert prochain_jour_ouvre(D(2026, 10, 2)) == D(2026, 10, 5)\ndef test_strict():\n    assert prochain_jour_ouvre(D(2026, 10, 6)) == D(2026, 10, 7)\ndef test_samedi():\n    assert prochain_jour_ouvre(D(2026, 10, 3)) == D(2026, 10, 5)\ndef test_ferie():\n    assert prochain_jour_ouvre(D(2026, 11, 10), [D(2026, 11, 11)]) == D(2026, 11, 12)\n"
+  }
+ ]
+}

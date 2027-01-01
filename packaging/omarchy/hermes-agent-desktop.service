@@ -1,0 +1,13 @@
+[Unit]
+Description=Hermes Agent native desktop application
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/hermes-desktop
+Restart=on-failure
+RestartSec=2
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

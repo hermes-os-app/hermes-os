@@ -1,0 +1,305 @@
+/* Hermes Mobile — grammaire Braise (refonte du 2026-10-30, docs/design/braise).
+
+   Les couleurs viennent toutes du thème Omarchy actif (theme.js → --hermes-*), comme dans le Cockpit ; les valeurs
+   ci-dessous ne servent qu'avant la première palette. Principes Braise : la chaleur (braise) = ce qui est vivant, le
+   reste est cendre ; une seule source de chaleur par écran ; filets fins, pas de boîtes dans des boîtes ; angles vifs,
+   points carrés ; fissure seulement sur un défaut. Casse normale partout et rien sous 12 px (2026-12-23) : les
+   étiquettes en capitales de 9 à 11 px ne se lisaient pas à bout de bras. */
+:root {
+  --hermes-bg-deep: #090909;
+  --hermes-bg: #121212;
+  --hermes-surface: #0d0d0d;
+  --hermes-card: #161616;
+  --hermes-elevated: #1e1e1e;
+  --hermes-border: #262626;
+  --hermes-border-bright: #3a3a3a;
+  --hermes-sodium: #e68e0d;
+  --hermes-sodium-deep: #9c600a;
+  --hermes-glacier: #bebebe;
+  --hermes-arc: #b8b44a;
+  --hermes-gold: #f59e0b;
+  --hermes-alarm: #d35f5f;
+  --hermes-text: #d6d6d6;
+  --hermes-text-bright: #f2f2f2;
+  --hermes-muted: #8f8f8f;
+  --hermes-dim: #636363;
+
+  /* Matière Braise, dérivée de la palette : jamais une teinte écrite en dur. */
+  --ember: color-mix(in srgb, var(--hermes-sodium) 82%, var(--hermes-gold));
+  --cendre: color-mix(in srgb, var(--hermes-text) 14%, var(--hermes-bg));
+  --cendre-2: color-mix(in srgb, var(--hermes-text) 26%, var(--hermes-bg));
+  --line: color-mix(in srgb, var(--hermes-text) 11%, var(--hermes-bg));
+  --line-2: color-mix(in srgb, var(--hermes-text) 20%, var(--hermes-bg));
+  --muted: color-mix(in srgb, var(--hermes-text) 64%, var(--hermes-bg));
+  --dim: color-mix(in srgb, var(--hermes-text) 42%, var(--hermes-bg));
+  --f-titre: "Hermes Display", "Chakra Petch", sans-serif;
+  --f-texte: "Hermes Corps", "Barlow", system-ui, sans-serif;
+  --f-mono: "Hermes Data", "JetBrains Mono", monospace;
+  color-scheme: dark;
+}
+
+@font-face { font-family: "Hermes Display"; src: url("/mobile/polices/chakra-petch-600.woff2") format("woff2");
+  font-weight: 600; font-display: swap; }
+@font-face { font-family: "Hermes Corps"; src: url("/mobile/polices/barlow-400.woff2") format("woff2");
+  font-weight: 400; font-display: swap; }
+@font-face { font-family: "Hermes Corps"; src: url("/mobile/polices/barlow-500.woff2") format("woff2");
+  font-weight: 500; font-display: swap; }
+@font-face { font-family: "Hermes Corps"; src: url("/mobile/polices/barlow-600.woff2") format("woff2");
+  font-weight: 600; font-display: swap; }
+@font-face { font-family: "Hermes Data"; src: url("/mobile/polices/plex-mono-500.woff2") format("woff2");
+  font-weight: 500; font-display: swap; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; color: var(--hermes-text);
+  background: linear-gradient(180deg, var(--hermes-bg), var(--hermes-bg-deep)) fixed;
+  font: 15px/1.45 var(--f-texte); -webkit-tap-highlight-color: transparent;
+  /* Un seul écran de large, jamais de fuite : un libellé trop long se tronque ou défile dans sa bande. */
+  overflow-x: hidden; }
+/* Le grain de la matière Braise, très discret. */
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .06;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+#app { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100dvh; }
+main { padding: 12px 16px 90px; display: flex; flex-direction: column; gap: 10px; }
+h1 { font: 600 22px/1.2 var(--f-titre); color: var(--hermes-text-bright); margin: 8px 0 2px; text-wrap: balance; }
+h2 { font: 600 15px/1.3 var(--f-titre); color: var(--hermes-text-bright); margin: 20px 0 0; }
+h3 { font: 600 16px/1.35 var(--f-texte); color: var(--hermes-text-bright); margin: 0; overflow-wrap: anywhere; }
+.doux { color: var(--muted); font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+.attente { padding: 24px 16px; }
+.erreur { color: var(--hermes-alarm); }
+
+/* ── Matière commune ─────────────────────────────────────────────────── */
+button { font: 600 15px/1.2 var(--f-texte);
+  color: var(--hermes-text-bright); background: none; border: 1px solid var(--line-2); border-radius: 0;
+  padding: 10px 14px; min-height: 44px; }
+button:active { background: var(--cendre); }
+button:disabled { opacity: .4; }
+button.principal { background: var(--ember); color: var(--hermes-bg-deep); border-color: var(--ember); }
+button.danger { border-color: var(--hermes-alarm); color: var(--hermes-alarm); }
+button.discret { border-color: transparent; color: var(--muted); }
+button.large { width: 100%; min-height: 52px; }
+button.retour { align-self: flex-start; margin-left: -14px; }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+input, textarea, select { font: 15px/1.4 var(--f-texte); color: var(--hermes-text-bright);
+  background: var(--hermes-surface); border: 1px solid var(--line-2); border-radius: 0; padding: 10px 12px;
+  width: 100%; min-height: 44px; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--ember); }
+label { display: flex; flex-direction: column; gap: 6px; font: 500 14px/1.3 var(--f-texte); color: var(--muted); }
+details > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; cursor: pointer;
+  list-style: none; }
+details > summary::before { content: "+"; font: 500 16px var(--f-mono); width: 1ch; }
+details[open] > summary::before { content: "−"; }
+.rang { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rang input, .rang textarea { flex: 1 1 160px; width: auto; }
+
+.carte { border-top: 1px solid var(--line); padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.carte.alerte { border-top-color: var(--hermes-gold); color: var(--hermes-gold); text-align: left; }
+.carte p { margin: 0; }
+.ligne { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ligne > :first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pastille { font: 500 13px/1 var(--f-texte); padding: 5px 8px;
+  border: 1px solid currentColor; white-space: nowrap; }
+.pastille.sodium, .pastille.accent { color: var(--ember); }
+.pastille.arc { color: var(--hermes-arc); }
+.pastille.or { color: var(--hermes-gold); }
+.pastille.alarme { color: var(--hermes-alarm); }
+.pastille.neutre { color: var(--muted); }
+progress, meter { width: 100%; height: 4px; accent-color: var(--ember); }
+
+/* ── Appariement ─────────────────────────────────────────────────────── */
+.appariement { max-width: 420px; margin: 12vh auto 0; width: 100%; }
+
+/* ── Pages sans la voix ──────────────────────────────────────── */
+.barre { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  background: color-mix(in srgb, var(--hermes-bg) 92%, transparent); border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(6px); }
+.marque { font: 600 16px/1 var(--f-titre); color: var(--hermes-text-bright); }
+.barre-droite { display: flex; align-items: center; gap: 6px; }
+.connexion { font: 500 13px var(--f-texte); color: var(--muted); white-space: nowrap; }
+.connexion::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px;
+  background: var(--cendre-2); vertical-align: 1px; }
+.connexion.connecte::before { background: var(--ember); }
+.connexion.reconnexion::before { background: var(--hermes-gold); }
+.connexion.hors-ligne { color: var(--hermes-alarm); }
+.connexion.hors-ligne::before { background: var(--hermes-alarm); }
+
+/* ── Accords : tout ce qui t'attend ──────────────────────────────────── */
+.demandes { display: flex; flex-direction: column; gap: 10px; }
+.demande { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
+.demande.maintenant { padding: 14px 16px; border: 1px solid var(--ember); background: color-mix(in srgb, var(--ember) 7%, transparent); }
+.demande-source { margin: 0; font-size: 13px; color: var(--muted); }
+.demande .doux { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.demande button.ouvrir { align-self: flex-start; }
+.rang.decision { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rang.decision button { min-height: 50px; }
+.pied { margin-top: 16px; }
+
+.bandeau { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 56px); z-index: 5;
+  background: var(--hermes-elevated); border: 1px solid var(--hermes-gold); color: var(--hermes-gold);
+  text-align: left; font: 500 15px/1.4 var(--f-texte); }
+
+.avis-version { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 6; padding: 14px;
+  display: grid; gap: 12px; background: var(--hermes-elevated); border: 1px solid var(--hermes-gold); color: var(--hermes-text);
+  font: 500 15px/1.4 var(--f-texte); }
+.avis-version .rang { display: flex; gap: 8px; }
+.avis-version button { flex: 1; min-height: 48px; }
+
+/* ── Jarvis ─────────────────────────────────────────────────────
+   La figure et le fond noir sont une exception voulue (`mobile/js/figure.js`) : l'éclat n'existe pas sur fond clair.
+   Tout ce qui se lit garde les couleurs d'Omarchy. */
+.j { --fond: #000; font-family: var(--f-texte); position: relative; height: 100dvh; padding: 0; max-width: none; width: 100%; overflow: hidden;
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; background: var(--fond); color: var(--hermes-text); }
+.j > * { min-width: 0; }
+/* Lignes nommées : `.j-taches` masquée, tout remontait d'un cran et le 1fr tombait sur les cartes, sous la scène. */
+.j-tete { grid-row: 1; } .j-taches { grid-row: 2; } .j-scene { grid-row: 3; } .j-emplacement { grid-row: 4; } .j-pupitre { grid-row: 5; }
+.j[hidden], .j-compose[hidden], .j-taches[hidden], .j-feuille[hidden], .j-detail[hidden], .j-icone[hidden] { display: none; }
+
+.j-tete { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 6px) 14px 0; }
+/* Le nom reste pour les lecteurs d'écran : à l'œil, la figure le dit. */
+.j-mot { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.j-outils { display: flex; align-items: flex-start; gap: 14px; }
+.j-outils .connexion { font-size: 0; margin-top: 18px; }
+.j-outils .connexion::before { margin-right: 0; }
+.j-icone { border: none; background: none; min-height: 44px; min-width: 44px; padding: 0; display: inline-grid; place-items: center;
+  color: var(--muted); }
+.j-icone:active { color: var(--hermes-text-bright); background: none; }
+.j-icone.alerte { color: var(--hermes-gold); }
+.ic { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.j-icone .ic { width: 21px; height: 21px; }
+/* La Couronne (`couronne.js`) : l'anneau et l'icône sont dessinés sur la toile, à la place exacte de `.j-rond`. */
+.j-couronne { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.j-braise { --rond: 46px; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; min-width: 56px; touch-action: manipulation; }
+.j-rond { flex: 0 0 auto; width: var(--rond); height: var(--rond); display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line-2); }
+.j.braises .j-rond { border-color: transparent; }
+.j.braises .j-rond .ic { opacity: 0; }
+.j-lib { font: 500 13px/1.1 var(--f-texte); white-space: nowrap; }
+.j-braise.grand { --rond: 84px; color: var(--hermes-text-bright); }
+.j-braise.grand .ic { width: 32px; height: 32px; }
+.j-braise.coupe { color: var(--muted); }
+
+.j-taches { display: flex; gap: 8px; padding: 2px 16px; overflow-x: auto; }
+.j-tache { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; border: none; background: none; padding: 4px 0; }
+.j-tache-titre { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
+
+.j-scene { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; min-height: 0; }
+.j-figure { flex: 0 1 auto; height: min(100vw - 24px, 52dvh); min-height: 0; width: auto; aspect-ratio: 1; padding: 0; border: none; background: none; border-radius: 50%;
+  touch-action: pan-y; user-select: none; -webkit-tap-highlight-color: transparent; }
+.j-figure:active { background: none; }
+.j-toile { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.j-figure.sans-gl { border: 1px solid var(--line-2); box-shadow: 0 0 40px color-mix(in srgb, var(--ember) 30%, transparent) inset; }
+
+.j-legende { width: 100%; max-width: 560px; text-align: center; min-height: 92px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.j-dit { margin: 0; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
+.j-dit:empty, .j-sous-titre:empty { display: none; }
+.j-sous-titre { margin: 0; font-size: 18px; line-height: 1.32; font-weight: 500; color: var(--hermes-text-bright); overflow-wrap: anywhere;
+  animation: j-monte .25s ease-out; }
+.j-etat { margin: 0; font: 500 15px/1.3 var(--f-texte); color: var(--muted); }
+@keyframes j-monte { from { opacity: 0; transform: translateY(5px); } }
+
+.j-emplacement { padding: 0 14px; max-height: 34dvh; overflow-y: auto; }
+.j-emplacement:empty { display: none; }
+.j-carte { margin: 6px 0; padding: 11px 13px; display: flex; flex-direction: column; gap: 7px; border: 1px solid var(--line-2);
+  background: color-mix(in srgb, var(--hermes-card) 72%, #000); animation: j-monte .22s ease-out; }
+.j-carte h3 { margin: 0; font: 600 16px/1.3 var(--f-texte); color: var(--hermes-text-bright); overflow-wrap: anywhere; }
+.j-carte.proposition { border-color: var(--ember); }
+.j-carte.refus { border-color: var(--hermes-alarm); }
+.j-ligne { margin: 0; font-size: 14px; line-height: 1.4; color: var(--hermes-text); overflow-wrap: anywhere; }
+.j-chrono { margin: 0; font: 500 30px/1 var(--f-mono); color: var(--hermes-text-bright); }
+.j-repere { align-self: flex-start; min-height: 44px; padding: 0 2px; border: none; background: none; color: var(--muted);
+  font: 500 14px var(--f-texte); text-decoration: underline; text-underline-offset: 3px; }
+.j-carte.sources:has(.j-detail[hidden]) { border: none; background: none; padding: 0 0 2px; align-items: center; }
+.j-detail { display: flex; flex-direction: column; gap: 7px; }
+.j-suite { display: flex; gap: 8px; flex-wrap: wrap; }
+.j-action { min-height: 44px; padding: 0 14px; border: 1px solid var(--line-2); background: none; color: var(--hermes-text-bright);
+  font-size: 14px; overflow-wrap: anywhere; text-align: left; }
+.j-action.principal { background: var(--ember); border-color: var(--ember); color: var(--hermes-bg-deep); }
+.j-action.discret { color: var(--muted); }
+
+.j-pupitre { padding: 2px 10px calc(env(safe-area-inset-bottom) + 6px); }
+/* Un arc sous la figure : le micro au creux, les autres remontent vers les bords. */
+.j-rangee { display: grid; grid-template-columns: 1fr 1fr 104px 1fr 1fr; justify-items: center; align-items: end; max-width: 430px; margin: 0 auto; padding-top: 6px; }
+.j-rangee .j-braise { --rond: 54px; grid-row: 1; min-width: 0; }
+.j-rangee .j-braise.grand { --rond: 84px; }
+.j-rangee .j-braise:nth-of-type(1) { grid-column: 1; margin-bottom: 34px; }
+.j-rangee .j-braise:nth-of-type(2) { grid-column: 2; margin-bottom: 8px; }
+.j-rangee .j-braise:nth-of-type(3) { grid-column: 3; }
+.j-rangee .j-braise:nth-of-type(4) { grid-column: 4; margin-bottom: 8px; }
+.j-rangee .j-braise:nth-of-type(5) { grid-column: 5; margin-bottom: 34px; }
+/* Clavier ouvert, ou écran couché : la phrase qu'on écrit passe avant l'arc. */
+@media (max-height: 560px) {
+  .j-rangee .j-braise:nth-of-type(n), .j-rangee .j-braise.grand { --rond: 44px; margin-bottom: 0; }
+  .j-rangee .j-lib { display: none; }
+}
+.j-compose { display: flex; align-items: flex-end; border: 1px solid var(--line-2); margin-bottom: 4px; background: var(--fond); }
+.j-compose:focus-within { border-color: var(--ember); }
+.j-compose textarea { flex: 1 1 auto; min-height: 46px; max-height: 132px; padding: 12px; border: none; background: none; resize: none;
+  color: var(--hermes-text-bright); font: 400 16px/1.35 var(--f-texte); outline: none; }
+.j-envoi { flex: 0 0 auto; min-height: 46px; min-width: 46px; padding: 0; display: grid; place-items: center; border: none;
+  background: var(--ember); color: var(--hermes-bg-deep); }
+.j-envoi .ic { width: 18px; height: 18px; }
+
+.j-feuille { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--fond); animation: j-monte .2s ease-out; }
+.j-feuille > header { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 6px) 8px 4px 16px;
+  border-bottom: 1px solid var(--line); }
+.j-feuille h2 { margin: 0; font: 600 17px/1.2 var(--f-titre); color: var(--hermes-text-bright); }
+.j-histoire, .j-lecture, .j-options { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px calc(env(safe-area-inset-bottom) + 16px);
+  display: flex; flex-direction: column; gap: 12px; }
+.j-histoire .m.moi { align-self: flex-end; max-width: 88%; padding: 7px 11px; border-right: 1px solid var(--ember); color: var(--hermes-text-bright); overflow-wrap: anywhere; }
+.j-histoire .m.hermes { align-self: flex-start; max-width: 94%; }
+.j-corps { overflow-wrap: anywhere; line-height: 1.5; }
+.j-corps p { margin: 0 0 8px; }
+.j-corps p:last-child { margin-bottom: 0; }
+.j-corps strong { color: var(--hermes-text-bright); }
+.j-corps code { font: 500 .9em var(--f-mono); color: var(--hermes-text-bright); }
+.j-corps pre { font: 500 12px/1.45 var(--f-mono); overflow-x: auto; padding: 10px; background: var(--hermes-bg); }
+.j-corps ul, .j-corps ol { margin: 0 0 8px; padding-left: 18px; }
+.j-lecture { line-height: 1.55; font-size: 16px; }
+.j-lecture h3 { margin: 0; font: 600 18px/1.3 var(--f-titre); color: var(--hermes-text-bright); }
+.j-options section { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.j-options h3 { margin: 6px 0; font: 600 15px/1.2 var(--f-titre); color: var(--hermes-text-bright); }
+.j-voiture { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 14px; background: var(--fond);
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px); }
+.j-gros { flex: 3 1 0; min-height: 96px; border: 2px solid var(--ember); background: none; color: var(--hermes-text-bright); font: 600 34px/1.1 var(--f-titre); }
+.j-gros:active { background: var(--cendre-2); }
+.j-gros.petit { flex: 1 1 0; border-color: var(--line-2); font-size: 20px; padding: 0 6px; }
+.j-gros-rangee { flex: 1 1 0; display: flex; gap: 12px; }
+.j-gros-etat { margin: 0; min-height: 2.4em; text-align: center; font: 500 20px/1.2 var(--f-texte); color: var(--muted); }
+@media (orientation: landscape) { .j-voiture { padding-block: 8px; } .j-gros-etat { min-height: 1.2em; } }
+.j-erreur { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.j-signaler { min-height: 44px; padding: 0 10px; border: 1px solid var(--line-2); background: none; color: var(--muted); font: 400 13px/1.2 var(--f-texte); }
+.j-reglage { display: flex; flex-direction: row; align-items: center; font: 400 15px/1.3 var(--f-texte); color: inherit; justify-content: space-between; gap: 12px; min-height: 46px; }
+.j-reglage input:not([type="checkbox"]), .j-reglage select { min-height: 44px; max-width: 48%; padding: 0 9px; border: 1px solid var(--line-2);
+  background: var(--fond); color: var(--hermes-text-bright); font-size: 15px; }
+.j-reglage input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--ember); }
+.j-entree { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
+
+/* Le mode Jarvis du Cockpit (`?pc`) : la scène à gauche, les cartes en colonne, les feuilles en panneau. Un écran
+   large ne se touche pas : les cibles redescendent à la souris, et le survol devient un signe. */
+@media (min-width: 900px) {
+  html.pc .j { grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 460px); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  html.pc .j-tete { grid-column: 1 / -1; padding: 12px 20px 0; }
+  html.pc .j-taches { grid-column: 1; }
+  html.pc .j-scene { grid-column: 1; gap: 14px; padding: 0 32px; }
+  html.pc .j-pupitre { grid-column: 1; width: min(640px, 100%); justify-self: center; padding: 2px 16px 14px; }
+  html.pc .j-emplacement { grid-column: 2; grid-row: 2 / -1; max-height: none; padding: 8px 20px 20px 0; align-self: center; }
+  html.pc .j:has(.j-emplacement:empty) .j-scene, html.pc .j:has(.j-emplacement:empty) .j-taches { grid-column: 1 / -1; }
+  html.pc .j:has(.j-emplacement:empty) .j-pupitre { grid-column: 1 / -1; }
+  html.pc .j-figure { height: min(64dvh, 52vw); }
+  html.pc .j-legende { max-width: 760px; min-height: 104px; }
+  html.pc .j-sous-titre { font-size: 22px; }
+  html.pc .j-dit { font-size: 14px; }
+  html.pc .j-icone:not(.j-braise) { min-width: 38px; min-height: 38px; }
+  html.pc .j-icone:hover { color: var(--hermes-text-bright); }
+  html.pc .j-icone:focus-visible, html.pc .j-figure:focus-visible { outline: 1px solid var(--ember); outline-offset: 2px; }
+  html.pc .j-tache-titre { max-width: 34vw; }
+  html.pc .j-feuille { left: auto; width: clamp(420px, 40vw, 620px); border-left: 1px solid var(--line-2); }
+  html.pc .j-lecture { max-width: 68ch; }
+}
+
+/* Le mode complet par-dessus tout, sans bord : une application, pas une page dans une page. */
+.cockpit-plein { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100dvh; border: 0; background: #080a0d; }
+
+/* Titre lu par un lecteur d'écran seulement. */
+.lecteur { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

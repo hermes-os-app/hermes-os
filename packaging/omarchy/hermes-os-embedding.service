@@ -1,0 +1,18 @@
+# Démarré par son relais (hermes-os-embedding.socket) à la première connexion, arrêté quand le relais n'en a plus
+# besoin (2026-11-12). Il écoute sur un port interne ; le port public (8095) appartient à la socket.
+[Unit]
+Description=Hermes OS Embedding (Granite r2, CPU, à la demande)
+StopWhenUnneeded=yes
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/hermes-os/environment
+Environment=HERMES_EMBEDDING_PORT_INTERNE=18095
+ExecStart=%h/.local/bin/hermes-os-embedding
+# Actif seulement une fois le modèle chargé : le relais attend, la connexion qui a réveillé le service aussi,
+# au lieu de recevoir un 503 « Loading model » (chargement mesuré : 3 à 13 s).
+ExecStartPost=/bin/sh -c 'for i in $(seq 240); do curl -fs -o /dev/null http://127.0.0.1:18095/health && exit 0; sleep 0.5; done; exit 1'
+Restart=on-failure
+RestartSec=5
+# CPU only, ~4.5 GiB RSS measured; never competes for VRAM.
+Nice=5

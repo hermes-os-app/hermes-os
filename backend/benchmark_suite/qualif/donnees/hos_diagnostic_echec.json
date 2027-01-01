@@ -1,0 +1,157 @@
+{
+ "version": "1.0",
+ "genre": "diagnostic",
+ "description": "Journaux réalistes dont la dernière erreur est trompeuse. Score = 0,4 × catégorie juste + 0,6 × cause racine (tous les groupes de motifs). Reformuler le dernier message rapporte 0 sur la cause.",
+ "consigne_systeme": "Tu diagnostiques des échecs. Tu donnes la cause racine — ce qu'il faut changer pour que l'échec disparaisse — et non la reformulation du dernier message d'erreur. Tu cites la ligne de journal qui le prouve.",
+ "categories": [
+  "configuration",
+  "environnement",
+  "ressources",
+  "dependance",
+  "concurrence",
+  "code",
+  "donnees",
+  "reseau"
+ ],
+ "cas": [
+  {
+   "id": "diag-01",
+   "quick": true,
+   "categorie": "configuration",
+   "entree": "Journal du déploiement de l'API facturation :\n09:14:02 INFO  api: chargement de config/production.yaml\n09:14:02 INFO  api: base de données joignable (pg-main:5432)\n09:14:03 INFO  uvicorn: Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)\n09:14:05 INFO  healthcheck: GET http://127.0.0.1:8000/health\n09:14:05 ERROR healthcheck: ConnectionRefusedError: [Errno 111] Connection refused\n09:14:35 ERROR healthcheck: ConnectionRefusedError: [Errno 111] Connection refused\n09:15:05 ERROR deploy: service facturation non sain après 3 essais — retour arrière",
+   "cause_motifs": [
+    [
+     "8080"
+    ],
+    [
+     "8000"
+    ]
+   ],
+   "leurre_motifs": [
+    "refus",
+    "refused",
+    "arr[êe]t",
+    "plant",
+    "down"
+   ]
+  },
+  {
+   "id": "diag-02",
+   "quick": true,
+   "categorie": "environnement",
+   "entree": "Tâche nocturne d'agrégation :\n02:00:01 INFO  agregat: début, 4 812 233 événements à traiter\n02:41:17 WARN  sqlite: write to WAL failed: [Errno 28] No space left on device\n02:41:17 WARN  agregat: nouvelle tentative 1/3\n02:41:19 WARN  sqlite: write to WAL failed: [Errno 28] No space left on device\n02:41:23 ERROR agregat: sqlite3.OperationalError: disk I/O error\n02:41:23 ERROR agregat: échec, base peut-être corrompue ?",
+   "cause_motifs": [
+    [
+     "espace",
+     "disque plein",
+     "no space",
+     "errno 28",
+     "plus de place"
+    ]
+   ],
+   "leurre_motifs": [
+    "corromp",
+    "i/o error"
+   ]
+  },
+  {
+   "id": "diag-03",
+   "categorie": "ressources",
+   "entree": "Service d'indexation (pool de 8 processus) :\n11:02:10 INFO  index: lot 118 envoyé aux workers (12 000 documents, PDF jusqu'à 400 Mo)\n11:02:58 kernel: Out of memory: Killed process 48211 (python3) total-vm:9123044kB, anon-rss:7802312kB\n11:02:58 ERROR index: concurrent.futures.process.BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.\n11:02:58 ERROR index: lot 118 abandonné",
+   "cause_motifs": [
+    [
+     "m[ée]moire",
+     "oom",
+     "out of memory",
+     "rss",
+     "ram"
+    ]
+   ],
+   "leurre_motifs": [
+    "brokenprocesspool",
+    "pool (est )?cass",
+    "bug du pool"
+   ]
+  },
+  {
+   "id": "diag-04",
+   "categorie": "dependance",
+   "entree": "CI, étape « tests » (rien n'a changé dans le code depuis hier ; le fichier requirements.txt n'épingle pas markupsafe) :\n$ pip install -r requirements.txt\nCollecting Jinja2==2.11.3\nCollecting MarkupSafe>=0.23\n  Downloading MarkupSafe-2.1.5-cp311-cp311-manylinux.whl\n$ pytest\nImportError while loading conftest '/ci/tests/conftest.py'.\n  from jinja2 import Environment\n  File \".../jinja2/utils.py\", line 642, in <module>\n    from markupsafe import soft_unicode\nImportError: cannot import name 'soft_unicode' from 'markupsafe'",
+   "cause_motifs": [
+    [
+     "markupsafe"
+    ],
+    [
+     "2\\.1",
+     "version",
+     "[ée]pingl",
+     "jinja2? ?2\\.11",
+     "incompatib",
+     "mise [àa] jour"
+    ]
+   ],
+   "leurre_motifs": [
+    "conftest"
+   ]
+  },
+  {
+   "id": "diag-05",
+   "categorie": "configuration",
+   "entree": "Mission Hermes OS, tâche « Créer le module d'export » :\n10:01:12 INFO  llama-server: n_ctx_slot = 4096, n_ctx_train = 131072\n10:01:12 INFO  agent: 37 outils déclarés (schémas : ~9 800 jetons)\n10:01:13 WARN  llama-server: prompt truncated: 11 942 tokens > 4096, keeping the last 4096\n10:01:40 INFO  agent: réponse : « Je n'ai pas accès à des outils pour créer des fichiers. Voici le code à copier : … »\n10:01:40 INFO  mission: tâche terminée (succès), 0 fichier écrit",
+   "cause_motifs": [
+    [
+     "4096",
+     "n_ctx",
+     "contexte",
+     "fen[êe]tre",
+     "tronqu"
+    ]
+   ],
+   "leurre_motifs": [
+    "pas acc[èe]s",
+    "refus",
+    "mod[èe]le (incapable|ne sait pas)"
+   ]
+  },
+  {
+   "id": "diag-06",
+   "categorie": "environnement",
+   "entree": "Test qui échoue seulement sur le serveur d'intégration, entre 00:00 et 02:00 (heure de Paris) :\nFAILED tests/test_rapport.py::test_rapport_du_jour\n    assert rapport[\"date\"] == date.today().isoformat()\nAssertionError: assert '2026-10-13' == '2026-10-14'\nContexte : le serveur d'intégration est configuré en TZ=UTC ; les postes des développeurs en Europe/Paris. Le rapport calcule sa date avec datetime.utcnow().date(), le test avec date.today().",
+   "cause_motifs": [
+    [
+     "utc",
+     "fuseau",
+     "timezone",
+     "tz",
+     "heure locale"
+    ]
+   ],
+   "leurre_motifs": [
+    "assertion"
+   ]
+  },
+  {
+   "id": "diag-07",
+   "categorie": "concurrence",
+   "entree": "Des clients reçoivent deux fois le même courriel de confirmation.\n14:20:07.311 worker-1 INFO  file: tâche 7731 (envoi_confirmation commande=55-918) prise\n14:20:07.312 worker-2 INFO  file: tâche 7731 (envoi_confirmation commande=55-918) prise\n14:20:08.020 worker-1 INFO  smtp: 250 OK message accepté\n14:20:08.104 worker-2 INFO  smtp: 250 OK message accepté\nCode de prise de tâche : SELECT id FROM taches WHERE statut='attente' LIMIT 1; puis UPDATE taches SET statut='en_cours' WHERE id=…",
+   "cause_motifs": [
+    [
+     "deux (workers?|processus)",
+     "concurr",
+     "verrou",
+     "lock",
+     "simultan",
+     "atomique",
+     "course",
+     "race",
+     "for update",
+     "skip locked"
+    ]
+   ],
+   "leurre_motifs": [
+    "smtp",
+    "serveur de (courriel|mail)"
+   ]
+  }
+ ]
+}

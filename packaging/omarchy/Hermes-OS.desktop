@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Hermes OS
+Comment=L'assistant privé qui agit, et prouve ce qu'il a fait
+Exec=hermes-os-session
+Icon=hermes-desktop
+Terminal=false
+Categories=Development;Utility;
+StartupNotify=true

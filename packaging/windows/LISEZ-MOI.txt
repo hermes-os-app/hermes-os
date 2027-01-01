@@ -1,0 +1,59 @@
+HERMES OS SOUS WINDOWS : GUIDE D'ESSAI
+
+Avant de commencer
+  - Windows 11 à jour. Hermes OS reconnaît ta carte graphique (NVIDIA, AMD ou Intel) et ta mémoire, puis choisit le moteur et le
+    modèle qui leur vont. Confortable : carte de 8 Go et 16 Go de RAM. En dessous, un petit modèle répond.
+  - Le pilote de la carte : s'il manque, l'installateur le demande à Windows.
+  - Place libre : 25 Go pour commencer léger, 65 pour l'essentiel, 75 pour l'offre complète, 150 avec le Studio.
+  - Pas besoin des droits d'administrateur, sauf pour WSL et Docker Desktop : si l'un manque, l'installateur le pose avant
+    Hermes OS et Windows te demande d'accepter une fois.
+
+1. Installer (10 à 20 minutes)
+  a. Lance HermesOS-Installation.exe.
+  b. Windows affiche « Windows a protégé votre ordinateur » : l'installateur n'est pas signé. Clique sur
+     « Informations complémentaires », puis « Exécuter quand même ».
+  c. L'installateur regarde ton PC et dit quoi régler. Choisis Commencer léger, Essentiel, Complet ou Avec
+     Studio : la fenêtre mesure ta connexion, dit combien de temps chacun prendra et lequel va à ton PC. Avec un
+     deuxième disque, elle demande où ranger les modèles. Dans le doute : Commencer léger, le reste s'ajoute ensuite.
+  d. Hermes OS s'ouvre à la fin dans sa propre fenêtre. Ensuite : l'icône du Bureau.
+
+2. Choisir les modèles (3 Go pour commencer léger, 38 à 111 Go sinon)
+  Commencer léger ne prend qu'un petit modèle et la voix, pour discuter tout de suite. Hermes OS propose ensuite ceux qui vont à ta
+  carte et à ton pays ; rien d'autre ne se télécharge sans ton choix.
+  Ils se téléchargent pendant que tu regardes le cockpit. Coupure ou redémarrage : le téléchargement
+  reprend seul. Le PC ne se met pas en veille tant qu'il en reste, et une notification dit quand le premier est prêt.
+  Tout se suit dans Garde, Services, « État de l'installation ». « Prêt » veut dire essayé pour de vrai chez toi :
+  une vraie question, puis une petite mission.
+  WSL et Docker demandent un redémarrage la première fois : l'installateur te le propose, et la suite reprend seule après.
+
+3. Ajouter, réparer ou retirer
+  Même page. Chaque ligne a son bouton. La vidéo du Studio (MiniMax H3) s'ajoute là. Sa licence interdit de l'utiliser
+  dans l'Union européenne sans l'accord écrit de MiniMax : Hermes OS te le dit, puis te laisse décider.
+
+4. Mettre à jour
+  Hermes OS te prévient quand une version sort : Garde, Services, « Mises à jour », « Tout mettre à jour ». Il s'arrête
+  quelques minutes. Tes données et tes modèles restent. Si la nouvelle version ne démarre pas, l'ancienne revient.
+  Si l'ordinateur qui publie est éteint, Hermes OS réessaie toutes les heures.
+  Si on te donne un nouveau HermesOS-Installation.exe : pose-le dans tes Téléchargements, puis « Chercher maintenant ».
+
+5. À essayer, dans cet ordre
+  a. Dialogue : pose une question, puis demande une recherche.
+  b. Atelier : demande un petit programme (« une page web avec un minuteur »).
+  c. Studio, si tu l'as pris : une image avec Krea 2, puis « Agrandir ». Ferme les jeux : 8 Go de carte, c'est juste.
+  d. Redémarre le PC : Hermes OS doit revenir seul.
+
+6. Si quelque chose ne marche pas
+  a. Menu Démarrer, Hermes OS, « Réparer ». Il reprend là où l'installation s'est arrêtée.
+  b. Sinon « Rapport pour le support » : il pose hermes-os-rapport.txt sur le Bureau. Relis-le, puis envoie-le.
+  c. Ajoute ce que tu faisais, une capture d'écran, et le modèle de ta carte.
+  Journaux : %LOCALAPPDATA%\HermesOS\logs et %LOCALAPPDATA%\Programs\HermesOS\installation.log
+
+Limites connues
+  - Essayé une seule fois sur une vraie carte NVIDIA (RTX 3060 Ti), jamais encore sur une AMD ou une Intel sous Windows. L'installation, la réponse de
+    l'agent et les petits modèles, eux, sont testés sur un Windows neuf.
+  - Tu peux dicter et faire lire les réponses. L'assistant vocal continu, lui, demande plus de 8 Go de carte.
+  - Un seul gros modèle à la fois sur la carte : le Studio attend que le Dialogue ait fini, et l'inverse.
+
+Désinstaller : menu Démarrer, Hermes OS, « Désinstaller ». Il demande s'il garde tes conversations, ta mémoire et tes modèles.
+Si tu effaces tout, il propose aussi de retirer Hermes Agent, quand c'est Hermes OS qui l'a installé. Docker, Obsidian et ton
+coffre restent toujours.

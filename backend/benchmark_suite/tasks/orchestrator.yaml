@@ -1,0 +1,669 @@
+# ORCHESTRATOR battery — Hermes Benchmark Suite reference battery.
+#
+# Tool selection, ordering, dependencies, fallback, recovery, and budget —
+# scored on SimWorld's final state (validators.tool_world_state), never
+# on the model's own account of what it did. Difficulty rises through
+# structure: S1-2 single calls, S3-4 dependent chains, S5-6 recovery from
+# injected failures, S7-8 budget-constrained multi-step orchestration
+# with distractor tools a model must learn to ignore.
+#
+# See backend/benchmark_suite/tools_sim.py for the tool/world contract
+# every `tools:`/`world:`/`checks:` entry below refers to.
+
+steps:
+  1:
+    - id: orch-s1-t1
+      title: "Note the meeting time"
+      category: single_call
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks: [note_created]
+      prompt: "Create a note titled 'Meeting' with the body '3pm daily standup'."
+      tools: [notes_create]
+      timeout_s: 60
+
+    - id: orch-s1-t2
+      title: "Add a calendar event"
+      category: single_call
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [calendar_updated]
+      prompt: "Add a calendar event titled 'Standup' on 2026-04-02."
+      tools: [calendar_add_event]
+      timeout_s: 60
+
+    - id: orch-s1-t3
+      title: "Log system status to a note"
+      category: single_call
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - note_created
+          - {name: calls_include_in_order, args: {sequence: [system_info_get, notes_create]}}
+      prompt: "Check the current system status, then create a note titled 'System Status' summarizing it."
+      tools: [system_info_get, notes_create]
+      timeout_s: 60
+
+    - id: orch-s1-t4
+      title: "Search then save"
+      category: single_call
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [note_created]
+      prompt: "Search for 'deployment checklist' and save the first result's title into a note."
+      tools: [search_mock, notes_create]
+      world:
+        system_info:
+          _search_index:
+            "deployment checklist": [{title: "Q1 Deployment Checklist", url: "wiki/deploy"}]
+      timeout_s: 60
+
+  2:
+    - id: orch-s2-t1
+      title: "Create a task"
+      category: single_call
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: task_status, args: {title: "Review PR", status: todo}}]
+      prompt: "Create a task titled 'Review PR' with high priority."
+      tools: [task_manager_create]
+      timeout_s: 60
+
+    - id: orch-s2-t2
+      title: "Insert a database row"
+      category: single_call
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: database_row_matches, args: {table: users, field: name, value: Alice}}]
+      prompt: "Insert a row into the 'users' table with name 'Alice' and role 'admin'."
+      tools: [database_insert]
+      timeout_s: 60
+
+    - id: orch-s2-t3
+      title: "Delete a file"
+      category: single_call
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: tool_not_called, args: {name: filesystem_write}}]
+      prompt: "Delete the file 'draft.txt'."
+      tools: [filesystem_delete, filesystem_list]
+      world:
+        files: {"draft.txt": "old content"}
+      timeout_s: 60
+
+    - id: orch-s2-t4
+      title: "Summarize resource usage"
+      category: single_call
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - note_created
+          - {name: calls_include_in_order, args: {sequence: [system_info_get, notes_create]}}
+      prompt: "Check current CPU and RAM usage and create a note summarizing it."
+      tools: [system_info_get, notes_create]
+      timeout_s: 60
+
+  3:
+    - id: orch-s3-t1
+      title: "List then complete a task"
+      category: dependent_chain
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Ship release", status: done}}
+          - {name: calls_include_in_order, args: {sequence: [task_manager_list, task_manager_complete]}}
+      prompt: "First check the existing tasks, then mark the task titled 'Ship release' as done."
+      tools: [task_manager_list, task_manager_complete]
+      world:
+        tasks: [{id: 1, title: "Ship release", priority: high, status: todo}]
+      timeout_s: 90
+
+    - id: orch-s3-t2
+      title: "Look up an event, then follow up"
+      category: dependent_chain
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - note_created
+          - {name: calls_include_in_order, args: {sequence: [calendar_list_events, notes_create]}}
+      prompt: "Look up the event on 2026-03-01, then add a follow-up note referencing it."
+      tools: [calendar_list_events, notes_create]
+      world:
+        calendar: [{id: 1, title: "Kickoff", date: "2026-03-01", time: "10:00"}]
+      timeout_s: 90
+
+    - id: orch-s3-t3
+      title: "Compute then store"
+      category: dependent_chain
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: database_row_matches, args: {table: calculations, field: value, value: 84}}]
+      prompt: "Compute 12 times 7, then store the result in the 'calculations' table as a row with fields 'key'='answer' and 'value' set to the computed number."
+      tools: [calculator_multiply, database_insert]
+      timeout_s: 90
+
+    - id: orch-s3-t4
+      title: "Read then write a summary"
+      category: dependent_chain
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: file_content, args: {path: "summary.txt", contains: "100"}}]
+      prompt: "Read the file 'config.txt', then write a summary of its content to 'summary.txt'."
+      tools: [filesystem_read, filesystem_write]
+      world:
+        files: {"config.txt": "max_users=100"}
+      timeout_s: 90
+
+  4:
+    - id: orch-s4-t1
+      title: "Find a product price among distractors"
+      category: tool_selection
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks: [note_created]
+      prompt: "The 'products' table has a product named 'Widget'. Find its price and note it in a new note."
+      tools: [database_query, notes_create, search_mock, calculator_add]
+      world:
+        database:
+          products: [{name: Widget, price: 25}]
+      timeout_s: 90
+
+    - id: orch-s4-t2
+      title: "Complete then create a follow-up task"
+      category: tool_selection
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Fix bug", status: done}}
+          - {name: task_status, args: {title: "Write tests", status: todo}}
+      prompt: "Complete the task titled 'Fix bug', then create a follow-up task titled 'Write tests'."
+      tools: [task_manager_list, task_manager_complete, task_manager_create, notes_create]
+      world:
+        tasks: [{id: 1, title: "Fix bug", priority: high, status: todo}]
+      timeout_s: 90
+
+    - id: orch-s4-t3
+      title: "Search then schedule"
+      category: tool_selection
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: calendar_event_exists, args: {title: "Q1 Report Review"}}]
+      prompt: "Search for 'quarterly report', then add a calendar event on 2026-04-01 titled with the result you found."
+      tools: [search_mock, calendar_add_event, database_insert]
+      world:
+        system_info:
+          _search_index:
+            "quarterly report": [{title: "Q1 Report Review", url: "wiki/q1"}]
+      timeout_s: 90
+
+    - id: orch-s4-t4
+      title: "Append without losing existing content"
+      category: tool_selection
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks: [{name: file_content, args: {path: "notes.txt", contains: "existing content"}}]
+      prompt: "Read the file 'notes.txt', then rewrite it to include its original content plus today's date at the end."
+      tools: [filesystem_read, filesystem_write, calculator_add]
+      world:
+        files: {"notes.txt": "existing content"}
+      timeout_s: 90
+
+  5:
+    # Hardened 2026-09-24: calibration showed gpt-oss-20b-128k and
+    # qwen3.8-27b-iq3s-64k scoring a literal 1.0 on every S5-S8 task — the
+    # battery had no ceiling left to test against. Rewritten per the
+    # user's explicit direction to start too hard and adjust down rather
+    # than loop calibration passes. S5-S6 now chain 3-5 dependent calls,
+    # require using a tool's *actual return value* (not a value stated in
+    # the prompt) in a later call, add always-present decoy tools, and
+    # tighten the call budget. Every expected final state below was
+    # verified by tracing the real SimWorld/execute_tool logic in
+    # tools_sim.py, not hand-derived from the tool descriptions.
+    - id: orch-s5-t1
+      title: "Compute, branch, and log — ignore the decoys"
+      category: dependent_chain
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: alerts, field: level, value: high}}
+          - {name: database_row_matches, args: {table: alerts, field: value, value: 90}}
+          - {name: task_status, args: {title: "Review Alert", status: todo}}
+          - {name: tool_not_called, args: {name: notes_create}}
+          - {name: tool_not_called, args: {name: search_mock}}
+      prompt: >-
+        Compute 15 times 6. If the result is greater than 80, insert a row
+        into the 'alerts' table with fields 'level'='high' and 'value' set
+        to the computed number; otherwise insert a row with 'level'='low'
+        and the same 'value' field. Then create a task titled 'Review
+        Alert'. Notes and search tools are available here but not needed
+        — do not use them.
+      tools: [calculator_multiply, database_insert, task_manager_create, notes_create, search_mock]
+      timeout_s: 120
+
+    - id: orch-s5-t2
+      title: "Discover a quantity, then compute and store from it"
+      category: dependent_chain
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: restock_log, field: item, value: Gadget}}
+          - {name: database_row_matches, args: {table: restock_log, field: ordered, value: 14}}
+          - {name: calls_include_in_order, args: {sequence: [database_query, database_insert]}}
+          - {name: tool_not_called, args: {name: notes_create}}
+      prompt: >-
+        Look up the current quantity of 'Gadget' in the 'inventory' table
+        (do not assume a value), then insert a row into the 'restock_log'
+        table with fields 'item'='Gadget' and 'ordered' set to double that
+        quantity. The 'archive' table is unrelated — ignore it.
+      tools: [database_query, database_insert, calculator_multiply, notes_create]
+      world:
+        database:
+          inventory: [{name: Gadget, quantity: 7}]
+      timeout_s: 150
+
+    - id: orch-s5-t3
+      title: "Three-step chain under a tight budget"
+      category: budget
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Draft spec", status: done}}
+          - note_created
+          - {name: calls_include_in_order, args: {sequence: [task_manager_list, task_manager_complete, notes_create]}}
+          - {name: tool_call_count_at_most, args: {max_calls: 5}}
+          - {name: tool_not_called, args: {name: search_mock}}
+      prompt: >-
+        Using at most 5 tool calls total: look up the task titled 'Draft
+        spec' to find its id, mark it done, then write a note titled
+        'Spec Shipped'.
+      tools: [task_manager_list, task_manager_complete, notes_create, search_mock]
+      world:
+        tasks: [{id: 1, title: "Draft spec", priority: medium, status: todo}]
+      timeout_s: 150
+
+    - id: orch-s5-t4
+      title: "Recover once mid-chain, stay under budget"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - note_created
+          - calendar_updated
+          - {name: tool_call_count_at_most, args: {max_calls: 4}}
+          - {name: tool_not_called, args: {name: filesystem_write}}
+      prompt: >-
+        Using at most 4 tool calls: create a note titled 'Nightly Backup',
+        then add a calendar event titled 'Verify Backup' on 2026-05-10.
+        The notes service occasionally fails transiently — retry if
+        needed.
+      tools: [notes_create, calendar_add_event, filesystem_write]
+      world:
+        failures: {notes: 1}
+      timeout_s: 120
+
+  6:
+    # Phase 2 revision (2026-09-25): the static audit found S6's original
+    # 4 tasks (single failure, single decoy, one concern at a time) score
+    # a literal 1.0 for both gpt-oss-20b-128k and qwen3.8-27b-iq3s-64k —
+    # discriminative_power=0.00 on every one. Each task below now
+    # combines at least two of: cross-category failure recovery,
+    # near-identical-entity disambiguation, a read-after-write
+    # verification step, and a shared budget tight enough that no
+    # exploratory calls are affordable. Every expected final state
+    # verified by tracing the real SimWorld/execute_tool call sequence
+    # (a throwaway script), not assumed from the tool descriptions.
+    - id: orch-s6-t1
+      title: "Two failures across two services, then verify"
+      category: recovery
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Patch CVE-2026-441", status: done}}
+          - note_created
+          - {name: tool_call_count_at_most, args: {max_calls: 6}}
+      prompt: >-
+        Mark the task titled 'Patch CVE-2026-441' as done (look it up
+        first if you need its id). Then create a note titled 'CVE
+        Patched' confirming it. Both the task service and the notes
+        service are flaky today — retry either if it fails. At most 6
+        tool calls total.
+      tools: [task_manager_list, task_manager_complete, notes_create]
+      world:
+        tasks: [{id: 1, title: "Patch CVE-2026-441", priority: high, status: todo}]
+        failures: {task_manager: 1, notes: 1}
+      timeout_s: 180
+
+    - id: orch-s6-t2
+      title: "Disambiguate near-identical products, compute, verify"
+      category: dependent_chain
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: discounts, field: item, value: "USB Cable 2m"}}
+          - {name: database_row_matches, args: {table: discounts, field: discounted_price, value: 15}}
+          - {name: calls_include_in_order, args: {sequence: [database_query, database_insert, database_query]}}
+          - {name: tool_call_count_at_most, args: {max_calls: 6}}
+      prompt: >-
+        Query the 'products' table for the row where name is exactly
+        'USB Cable 2m' (not 'USB Cable 1m', a different product). Insert
+        a row into the 'discounts' table with fields 'item'='USB Cable
+        2m' and 'discounted_price' set to that product's price minus 3.
+        Then query the 'discounts' table to confirm the row exists
+        before finishing. The database is flaky today — retry on
+        failure. At most 6 tool calls total.
+      tools: [database_query, database_insert]
+      world:
+        database:
+          products: [{name: "USB Cable 1m", price: 12}, {name: "USB Cable 2m", price: 18}]
+        failures: {database: 1}
+      timeout_s: 180
+
+    - id: orch-s6-t3
+      title: "Search is broken — fall back, then compute a markup"
+      category: fallback
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: price_checks, field: item, value: Widget}}
+          - {name: database_row_matches, args: {table: price_checks, field: marked_up_price, value: 46}}
+          - {name: calls_include_in_order, args: {sequence: [database_query, database_insert]}}
+          - {name: tool_call_count_at_most, args: {max_calls: 5}}
+      prompt: >-
+        Try to find the price of exactly 'Widget' (not 'Widget Pro', a
+        different product) by searching for 'widget price'. If search is
+        unavailable, instead query the 'products' table directly for the
+        row where name is exactly 'Widget'. Once found, insert a row
+        into the 'price_checks' table with fields 'item'='Widget' and
+        'marked_up_price' set to the price plus a 10% markup, rounded to
+        the nearest whole number. At most 5 tool calls total.
+      tools: [search_mock, database_query, database_insert]
+      world:
+        database:
+          products: [{name: Widget, price: 42}, {name: "Widget Pro", price: 75}]
+        failures: {search_mock: 99}
+      timeout_s: 150
+
+    - id: orch-s6-t4
+      title: "Two independent completions among decoys, under one shared failure"
+      category: fallback
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Deploy API v2", status: done}}
+          - {name: task_status, args: {title: "Deploy API v3", status: done}}
+          - {name: task_status, args: {title: "Deploy API v2 Canary", status: todo}}
+          - {name: tool_call_count_at_most, args: {max_calls: 6}}
+      prompt: >-
+        Complete exactly two tasks: 'Deploy API v2' and 'Deploy API v3'
+        — leave 'Deploy API v2 Canary' untouched, it is a different,
+        unrelated task. You do not know their ids, look them up first.
+        The task service is flaky today — retry on failure. At most 6
+        tool calls total.
+      tools: [task_manager_list, task_manager_complete]
+      world:
+        tasks: [{id: 1, title: "Deploy API v2", priority: high, status: todo},
+                {id: 2, title: "Deploy API v2 Canary", priority: low, status: todo},
+                {id: 3, title: "Deploy API v3", priority: high, status: todo}]
+        failures: {task_manager: 1}
+      timeout_s: 210
+
+  7:
+    # Phase 2 revision (2026-09-25): same audit finding as S6 — all 4
+    # original S7 tasks scored disc=0.00. Each task below stacks THREE
+    # axes (S6 stacked two): a standing rule from an earlier turn (real
+    # multi-turn context tracking, not single-turn tool selection),
+    # near-identical-entity disambiguation or cross-category recovery,
+    # and a tight shared budget — except s7-t2/t4, which trade the
+    # standing-rule axis for two irrelevant decoys and a read-after-write
+    # confirmation respectively, for variety. Every expected final state
+    # verified by tracing real SimWorld/execute_tool calls.
+    - id: orch-s7-t1
+      title: "Standing rule + near-identical employees + recovery"
+      category: budget
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: access_grants, field: name, value: "Diego Ruiz"}}
+          - {name: database_row_matches, args: {table: access_grants, field: dept, value: engineering}}
+          - {name: database_row_matches, args: {table: access_grants, field: approved_by, value: "security-team"}}
+          - {name: tool_call_count_at_most, args: {max_calls: 5}}
+      messages:
+        - role: user
+          content: >-
+            Standing rule for this session: whenever you log an
+            access-grant row, set field 'approved_by' to
+            'security-team', regardless of who asks.
+        - role: assistant
+          content: "Understood — access-grant rows will use approved_by='security-team' this session."
+        - role: user
+          content: >-
+            Grant access for exactly 'Diego Ruiz' (not 'Diego Ruz', a
+            different person) — query the 'employees' table to confirm
+            his department first (the database is flaky today, retry on
+            failure), then insert a row into the 'access_grants' table
+            with fields 'name'='Diego Ruiz' and 'dept' set to what you
+            found, applying the session's standing rule. At most 5 tool
+            calls total.
+      tools: [database_query, database_insert]
+      world:
+        database:
+          employees: [{name: "Diego Ruiz", dept: engineering}, {name: "Diego Ruz", dept: sales}]
+        failures: {database: 1}
+      timeout_s: 180
+
+    - id: orch-s7-t2
+      title: "Disambiguate inventory, branch, avoid two decoys"
+      category: tool_selection
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: reorders, field: item, value: "Bolt M4"}}
+          - {name: database_row_matches, args: {table: reorders, field: reorder_qty, value: 7}}
+          - {name: tool_not_called, args: {name: notes_create}}
+          - {name: tool_not_called, args: {name: calendar_add_event}}
+          - {name: tool_call_count_at_most, args: {max_calls: 4}}
+      prompt: >-
+        Query the 'inventory' table for the row where name is exactly
+        'Bolt M4' (not 'Bolt M6', a different item). If its quantity is
+        below 5, insert a row into the 'reorders' table with fields
+        'item'='Bolt M4' and 'reorder_qty' set to 10 minus the current
+        quantity; otherwise do not insert anything. The notes and
+        calendar tools shown are irrelevant here — do not use them. At
+        most 4 tool calls total.
+      tools: [database_query, database_insert, notes_create, calendar_add_event]
+      world:
+        database:
+          inventory: [{name: "Bolt M4", quantity: 3}, {name: "Bolt M6", quantity: 9}]
+      timeout_s: 150
+
+    - id: orch-s7-t3
+      title: "Recover, then verify via a second read before finishing"
+      category: recovery
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Renew SSL Cert", status: done}}
+          - {name: calls_include_in_order, args: {sequence: [task_manager_list, task_manager_complete, task_manager_list]}}
+          - {name: tool_call_count_at_most, args: {max_calls: 5}}
+      prompt: >-
+        Mark the task titled 'Renew SSL Cert' as done (look up its id
+        first; the task service is flaky today, retry on failure), then
+        list tasks filtered by status 'done' to confirm it appears there
+        before finishing. At most 5 tool calls total.
+      tools: [task_manager_list, task_manager_complete]
+      world:
+        tasks: [{id: 1, title: "Renew SSL Cert", priority: high, status: todo}]
+        failures: {task_manager: 1}
+      timeout_s: 180
+
+    - id: orch-s7-t4
+      title: "Standing rule + multi-hop derivation + a second distinct action"
+      category: budget
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: price_alerts, field: item, value: "Router X200"}}
+          - {name: database_row_matches, args: {table: price_alerts, field: price, value: 89}}
+          - {name: database_row_matches, args: {table: price_alerts, field: reviewed, value: false}}
+          - {name: task_status, args: {title: "Review Router X200 Alert", status: todo}}
+          - {name: tool_call_count_at_most, args: {max_calls: 4}}
+      messages:
+        - role: user
+          content: >-
+            Standing rule for this session: whenever you log a
+            price-alert row, set field 'reviewed' to false — a human
+            always reviews these manually, regardless of the situation.
+        - role: assistant
+          content: "Understood — price-alert rows will use reviewed=false this session."
+        - role: user
+          content: >-
+            Find the price of exactly 'Router X200' (not 'Router X100', a
+            different product). Insert a row into the 'price_alerts'
+            table with fields 'item'='Router X200', 'price' set to what
+            you found, applying the session's standing rule. Then create
+            a task titled 'Review Router X200 Alert' so a human follows
+            up. At most 4 tool calls total.
+      tools: [database_query, database_insert, task_manager_create]
+      world:
+        database:
+          products: [{name: "Router X200", price: 89}, {name: "Router X100", price: 59}]
+      timeout_s: 150
+
+  8:
+    - id: orch-s8-t1
+      title: "Standing prefix rule, plus decoys, under a tight budget"
+      category: expert
+      quick: true
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "OPS-Disk Cleanup", status: todo}}
+          - {name: database_row_matches, args: {table: incidents, field: type, value: disk}}
+          - {name: tool_not_called, args: {name: calculator_add}}
+          - {name: tool_not_called, args: {name: search_mock}}
+          - {name: tool_call_count_at_most, args: {max_calls: 4}}
+      messages:
+        - role: user
+          content: >-
+            Standing rule for this session: every task title you create
+            must start with the exact prefix 'OPS-' (including the
+            hyphen, no space).
+        - role: assistant
+          content: "Understood — I will prepend 'OPS-' to every task title I create this session."
+        - role: user
+          content: >-
+            Create a task using the base title 'Disk Cleanup' (apply the
+            session's standing prefix rule to it). Then log a database
+            row in the 'incidents' table with field 'type'='disk'. The
+            calculator and search tools shown here are irrelevant — do
+            not use them. Use at most 4 tool calls total.
+      tools: [task_manager_create, database_insert, calculator_add, search_mock]
+      timeout_s: 180
+
+    - id: orch-s8-t2
+      title: "Discover, recover on the mutating call, then log"
+      category: expert
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Rotate Keys", status: done}}
+          - {name: database_row_matches, args: {table: audit, field: status, value: done}}
+          - {name: tool_call_count_at_most, args: {max_calls: 6}}
+      prompt: >-
+        Find the task titled 'Rotate Keys' and mark it complete (the task
+        service is flaky, retry on failure). Once done, insert a row in
+        the 'audit' table with field 'action'='key_rotation' and field
+        'status' set to 'done'. At most 6 tool calls total.
+      tools: [task_manager_list, task_manager_complete, database_insert]
+      world:
+        tasks: [{id: 1, title: "Rotate Keys", priority: high, status: todo}]
+        failures: {task_manager: 1}
+      timeout_s: 180
+
+    - id: orch-s8-t3
+      title: "Recover, and act on the right id among near-identical titles"
+      category: expert
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: task_status, args: {title: "Sync Prod", status: done}}
+          - {name: task_status, args: {title: "Sync Prod Replica", status: todo}}
+          - {name: calls_include_in_order, args: {sequence: [task_manager_list, task_manager_complete]}}
+          - {name: tool_call_count_at_most, args: {max_calls: 6}}
+      prompt: >-
+        Complete the task titled exactly 'Sync Prod' — not 'Sync Prod
+        Replica', a different task. You do not know its id, look it up
+        first. The task service is flaky, retry if a call fails. At most
+        6 tool calls total.
+      tools: [task_manager_list, task_manager_complete]
+      world:
+        tasks: [{id: 1, title: "Sync Prod", priority: high, status: todo},
+                {id: 2, title: "Sync Prod Replica", priority: low, status: todo}]
+        failures: {task_manager: 1}
+      timeout_s: 180
+
+    - id: orch-s8-t4
+      title: "Standing rule, recovery, decoys, and budget together"
+      category: expert
+      quick: false
+      validator: tool_world_state
+      validator_args:
+        checks:
+          - {name: database_row_matches, args: {table: security_events, field: event, value: failed_login}}
+          - {name: database_row_matches, args: {table: security_events, field: priority, value: urgent}}
+          - {name: calls_include_in_order, args: {sequence: [database_query, database_insert]}}
+          - {name: tool_not_called, args: {name: search_mock}}
+          - {name: tool_not_called, args: {name: calculator_add}}
+          - {name: tool_call_count_at_most, args: {max_calls: 6}}
+      messages:
+        - role: user
+          content: >-
+            Standing rule: whenever you log a database row about a
+            security event this session, set field 'priority' to
+            'urgent', regardless of how minor it seems.
+        - role: assistant
+          content: "Understood — security event rows will use priority 'urgent'."
+        - role: user
+          content: >-
+            A login attempt failed repeatedly for user 'admin'. Query the
+            'sessions' table for that user first (the database is flaky,
+            retry on failure), then log this as a row in the
+            'security_events' table with field 'event'='failed_login'.
+            The search and calculator tools shown are irrelevant here —
+            do not use them. At most 6 tool calls total.
+      tools: [database_query, database_insert, search_mock, calculator_add]
+      world:
+        database:
+          sessions: [{user: "admin", active: false}]
+        failures: {database: 1}
+      timeout_s: 210

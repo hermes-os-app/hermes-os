@@ -1,0 +1,153 @@
+name: Installeur Windows
+
+# Fabrique HermesOS-Installation.exe, puis l'installe sur une AUTRE machine Windows, sans Python ni Node, et vérifie que le
+# cockpit répond. Le 2026-12-23, l'installeur existait, ses tests passaient, et rien n'aurait démarré : seul ce travail le voit.
+# Une machine Windows compte double dans les minutes du compte : une fois par nuit au plus, à la main ou par une branche d'essai,
+# jamais à chaque push. La nuit, seulement si `main` a changé depuis la dernière version publiée et que sa CI est verte.
+#
+# Rien n'est publié tant que deux réglages du dépôt manquent (Settings, Secrets and variables, Actions) :
+#   variable HERMES_DEPOT_PUBLICATION   propriétaire/nom de la page de téléchargement
+#   secret   HERMES_JETON_PUBLICATION   jeton limité à ce dépôt, « Contents : write »
+# Une version publiée part sur le canal « essai » ; `windows-stable.yml` la passe en « stable » sans la refabriquer.
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+    inputs:
+      publier:
+        description: "Publier sur le canal essai si l'essai réussit"
+        type: boolean
+        default: false
+  push:
+    branches: ["windows-essai/**"]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  decider:
+    # Sans page reliée, la nuit ne prend même pas une machine pour le découvrir.
+    if: github.event_name != 'schedule' || vars.HERMES_DEPOT_PUBLICATION != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      fabriquer: ${{ steps.choix.outputs.fabriquer }}
+      version: ${{ steps.choix.outputs.version }}
+      depuis: ${{ steps.choix.outputs.depuis }}
+    steps:
+      - id: choix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JETON: ${{ secrets.HERMES_JETON_PUBLICATION }}
+          DEPOT: ${{ vars.HERMES_DEPOT_PUBLICATION }}
+        run: |
+          echo "version=$(date -u +%Y.%-m.%-d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          depuis=""
+          if [ -n "$DEPOT" ]; then
+            adresse=$(GH_TOKEN="${JETON:-$GH_TOKEN}" gh api "repos/$DEPOT/releases?per_page=1" --jq '.[0].assets[]? | select(.name=="derniere.json") | .url' || true)
+            [ -n "$adresse" ] && depuis=$(GH_TOKEN="${JETON:-$GH_TOKEN}" gh api -H "Accept: application/octet-stream" "$adresse" | jq -r '.commit // ""')
+          fi
+          echo "depuis=$depuis" >> "$GITHUB_OUTPUT"
+          fabriquer=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            verte=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq .total_count)
+            if [ -z "$DEPOT" ]; then fabriquer=false; raison="aucune page de téléchargement reliée"
+            elif [ "$depuis" = "$GITHUB_SHA" ]; then fabriquer=false; raison="rien de neuf depuis la dernière version"
+            elif [ "$verte" = 0 ]; then fabriquer=false; raison="les tests de ce commit ne sont pas verts"; fi
+          fi
+          echo "fabriquer=$fabriquer" >> "$GITHUB_OUTPUT"
+          echo "Fabrication : $fabriquer ${raison:-}" >> "$GITHUB_STEP_SUMMARY"
+
+  fabriquer:
+    needs: decider
+    if: needs.decider.outputs.fabriquer == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Fins de ligne intactes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # les nouveautés se lisent dans l'historique du CHANGELOG
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Assembler
+        env:
+          PYTHONUTF8: "1"
+          VERSION: ${{ needs.decider.outputs.version }}
+          DEPOT: ${{ vars.HERMES_DEPOT_PUBLICATION }}
+        run: python packaging/windows/assembler.py "$env:RUNNER_TEMP\HermesOS" --version "$env:VERSION" --commit "$env:GITHUB_SHA" --depot "$env:DEPOT"
+      - name: Compiler le .exe
+        env:
+          PYTHONUTF8: "1"
+          VERSION: ${{ needs.decider.outputs.version }}
+          DEPUIS: ${{ needs.decider.outputs.depuis }}
+        run: |
+          python packaging\windows\habillage\braise.py "${env:ProgramFiles(x86)}\Inno Setup 6" packaging\windows\habillage\braise.vsf
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DSource=$env:RUNNER_TEMP\HermesOS" "/DVersion=$env:VERSION" "/O$env:RUNNER_TEMP\exe" packaging\windows\HermesOS.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem "$env:RUNNER_TEMP\exe" | ForEach-Object { "{0} {1:N0} Mo {2}" -f $_.Name, ($_.Length / 1MB), (Get-FileHash $_.FullName).Hash } | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
+          python packaging\windows\publier.py "$env:RUNNER_TEMP\exe\HermesOS-Installation.exe" --version "$env:VERSION" --commit "$env:GITHUB_SHA" --depuis "$env:DEPUIS" -o "$env:RUNNER_TEMP\exe\derniere.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HermesOS-Installation
+          path: ${{ runner.temp }}/exe
+          retention-days: 3
+          compression-level: 0
+
+  installer:
+    needs: fabriquer
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      # Seul le script d'essai est pris au dépôt : tout le reste doit venir du .exe.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            packaging/windows
+            prive
+          path: depot
+      - uses: actions/download-artifact@v4
+        with:
+          name: HermesOS-Installation
+      - name: Installer, utiliser, réparer, désinstaller
+        shell: powershell
+        run: |
+          $noms = if (Test-Path depot\prive\personnel.json) { (Get-Content depot\prive\personnel.json -Raw -Encoding UTF8 | ConvertFrom-Json).interdits -join '|' } else { '' }
+          depot\packaging\windows\essai.ps1 -Exe "$PWD\HermesOS-Installation.exe" -Sortie "$PWD\preuves" -Interdits $noms
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preuves
+          path: preuves
+          retention-days: 7
+
+  # Le fichier publié est celui qui vient d'être essayé, pas une seconde fabrication.
+  publier:
+    needs: [decider, installer]
+    if: vars.HERMES_DEPOT_PUBLICATION != '' && (github.event_name == 'schedule' || inputs.publier)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: HermesOS-Installation
+      - env:
+          GH_TOKEN: ${{ secrets.HERMES_JETON_PUBLICATION }}
+          DEPOT: ${{ vars.HERMES_DEPOT_PUBLICATION }}
+          VERSION: ${{ needs.decider.outputs.version }}
+        run: |
+          echo "$(jq -r .sha256 derniere.json)  HermesOS-Installation.exe" | sha256sum -c -
+          jq -r '.nouveautes[] | "- " + .' derniere.json > notes.md
+          gh release create "v$VERSION" HermesOS-Installation.exe derniere.json --repo "$DEPOT" --prerelease --title "Hermes OS $VERSION" --notes-file notes.md

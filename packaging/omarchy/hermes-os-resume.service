@@ -1,0 +1,16 @@
+# Démarré par son relais (hermes-os-resume.socket) à la première connexion, arrêté quand le relais n'en a plus besoin.
+[Unit]
+Description=Hermes OS Résumé (LFM3, CPU, à la demande)
+StopWhenUnneeded=yes
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/hermes-os/environment
+Environment=HERMES_RESUME_PORT_INTERNE=18096
+ExecStart=%h/.local/bin/hermes-os-resume
+# Actif seulement une fois le modèle chargé : la connexion qui l'a réveillé attend, au lieu de recevoir un 503.
+ExecStartPost=/bin/sh -c 'for i in $(seq 240); do curl -fs -o /dev/null http://127.0.0.1:18096/health && exit 0; sleep 0.5; done; exit 1'
+Restart=on-failure
+RestartSec=5
+# CPU seul, jamais la carte. Nice élevé : un résumé de fond occupe tous les cœurs et doit céder au reste.
+Nice=10

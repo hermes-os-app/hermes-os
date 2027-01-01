@@ -1,0 +1,150 @@
+# Hermes OS — dépendances Python (HOS-103)
+#
+# Ce fichier n'existait pas. Hermes OS tournait dans le virtualenv de
+# Hermes Agent et se servait de ce qui s'y trouvait, si bien que ses
+# dépendances réelles n'étaient écrites nulle part. Le 13 août 2026 une
+# mise à jour de l'agent a resynchronisé ce venv et laissé
+# opentelemetry-exporter-otlp-proto-grpc en 1.44.0 face à une famille en
+# 1.39.1 : huit modules de test de Hermes OS ne s'importaient plus, sans
+# qu'une seule ligne de Hermes OS ait changé.
+#
+# La liste ci-dessous est *dérivée*, pas devinée : tous les imports de
+# premier niveau sous backend/ ont été collectés par analyse de l'AST, la
+# bibliothèque standard et les paquets du dépôt retirés, puis chaque
+# module rattaché à sa distribution. Les versions sont celles contre
+# lesquelles la suite passait au moment de l'extraction — c'est le seul
+# point de départ honnête, pas un choix esthétique.
+#
+# Volontairement absentes : les dépendances optionnelles qu'aucun
+# environnement de cette machine n'a jamais eues (whisper, piper,
+# psycopg2, py-cpuinfo). Leurs modules
+# les importent sous garde et la suite passe sans elles ; les inscrire ici
+# imposerait des paquets lourds pour des chemins de code inactifs.
+
+# ── Service HTTP ────────────────────────────────────────────────────
+fastapi==0.133.1
+# Lancé, jamais importé (voir .claude/launch.json et backend/main.py) —
+# l'analyse d'imports ne pouvait pas le trouver.
+uvicorn==0.41.0
+
+# ── Modèles et configuration ────────────────────────────────────────
+pydantic==2.13.4
+pydantic-settings==2.16.4
+PyYAML==6.0.3
+
+# ── Persistance ─────────────────────────────────────────────────────
+SQLAlchemy==2.0.51
+# Mémoire sémantique. Tire à lui seul la famille opentelemetry qui a
+# cassé la suite le 13 août : dans un venv propre, son résolveur choisit
+# un ensemble cohérent au lieu d'en hériter un incompatible.
+chromadb==1.5.9
+
+# ── Documents joints au chat ────────────────────────────────────────
+# Absentes jusqu'au 2026-12-23 : le lecteur de PDF et de Word existait et
+# rendait une erreur à chaque appel. lxml vient avec python-docx, épinglé
+# parce qu'il est compilé.
+pypdf==7.4.2
+python-docx==1.2.0
+# Le Markdown du chat rendu en Word, Excel ou PowerPoint (2026-12-26).
+markdown-it-py==4.2.0
+lxml==6.2.1
+
+# Les répétitions d'un agenda extérieur (« tous les mardis sauf le 3 »), 2026-12-26.
+python-dateutil==2.9.0.post0
+
+# ── Réseau ──────────────────────────────────────────────────────────
+httpx==0.28.1
+requests==2.34.2
+urllib3==2.8.1
+
+# Tirées par d'autres paquets, jamais importées ici : épinglées parce que l'audit du 2026-12-31 (base OSV) a trouvé des
+# failles dans les versions que le résolveur gardait. Une ligne sort d'ici quand son paquet parent exige déjà mieux.
+# `orjson` (tiré par chromadb) reste vulnérable, sans version corrigée ce jour-là : chromadb ne l'emploie que dans son serveur et son
+# client HTTP, et `backend/memory/semantic.py` n'ouvre que la base embarquée.
+aiohttp==3.14.5
+certifi==2026.11.20
+filelock==4.7.0
+oauthlib==4.0.1
+
+# ── Intégration agent ───────────────────────────────────────────────
+mcp==1.30.0
+
+# ── Système ─────────────────────────────────────────────────────────
+psutil==7.2.2
+
+# ── Sécurité ────────────────────────────────────────────────────────
+# Ed25519 de `backend/security/signing.py` (§9.3 Lot C, item 14) : la
+# signature des Skills par l'opérateur. Déjà présente dans .venv, sans
+# rien qui l'y tire (`pip show` : Required-by vide) ; la déclarer ici, même
+# règle que Pillow ci-dessous. La bibliothèque standard n'a pas d'Ed25519,
+# et une implémentation maison d'une primitive de signature n'est pas une
+# économie.
+cryptography==50.0.1
+
+# Acquisition des dépendances d'une mission (backend/tools/dependances.py) :
+# lire un requirements, évaluer ses marqueurs pour l'interpréteur du
+# conteneur, analyser un nom de roue. Déjà installé (onnxruntime,
+# huggingface_hub, pytest le tirent) ; importé directement, il se déclare.
+# Réécrire la grammaire PEP 508 à la main, c'est se tromper sur un marqueur.
+packaging==26.3
+
+# Dessine les images de backend/model_intelligence/vision_bench.py. Etait
+# deja presente comme dependance transitive, donc absente de cette liste
+# derivee tant que rien sous backend/ ne l'importait — ce qui a change
+# (HOS-110). Une dependance reelle non declaree marche sur cette machine et
+# casse sur une installation neuve, ce qui est exactement le genre de
+# derive que ce fichier existe pour empecher.
+Pillow==13.0.0
+
+# Hermes Mobile (§9.3b) : le QR d'appariement. Python pur, aucune
+# dépendance, BSD-3 ; un encodeur QR écrit ici aurait été plus de code à
+# garder juste que ce paquet entier.
+segno==1.6.6
+
+# Hermes Mobile (§9.3b) : notifications Web Push (accord demandé, mission
+# terminée, tâche en échec). `cryptography` est déjà une dépendance ;
+# `py-vapid`/`http-ece` ne font que signer le jeton VAPID et chiffrer le
+# message (RFC 8291/8292), aucun service tiers n'est appelé pour ça.
+pywebpush==2.5.0
+py-vapid==1.9.4
+
+# Relier un téléphone sans compte (`backend/mobile/liaison.py`) : liaison directe et chiffrée, Apache-2.0/MIT, paquets officiels
+# pour Linux, Windows et Mac. Chargé seulement quand l'opérateur l'active.
+iroh==2.0.0
+http-ece==1.2.1
+
+# Ouvre les sites livrés par une mission (backend/mission/site_statique.py).
+# Le navigateur vient de `playwright install chromium` — build 1243 pour
+# cette version ; sans lui, la vérification rend `ran: False` et ne
+# conclut rien.
+playwright==1.63.0
+
+# ── Tests ───────────────────────────────────────────────────────────
+# Gardés ici plutôt que dans un fichier séparé : la suite complète fait
+# partie du flux de travail normal de ce dépôt (voir CLAUDE.md), pas d'un
+# environnement d'intégration continue distinct.
+pytest==8.3.2
+pytest-asyncio==0.24.0
+pytest-timeout==2.4.0
+
+# ── Analyse statique de la Factory ──────────────────────────────────
+# `backend/factory/analyse_statique.py` (2026-11-11) : ruff lit le code produit par une mission avant les revues (noms
+# indéfinis, motifs de faille de flake8-bandit). Un binaire, sans dépendance transitive, licence MIT ; il n'exécute pas
+# le code qu'il lit. Absent, la Factory continue sans ces constats et le dit.
+ruff==0.17.4
+
+# ── Voix locale (HOS-175) ──
+# Choisis pour ce matériel, pas pour un classement. La RX 6800 n'est
+# joignable que par Vulkan et `gpt-oss-20b-128k` en occupe 11,92 Gio sur 16 :
+# tout modèle vocal qui toucherait la carte disputerait sa place au cerveau
+# des missions. Ces deux-là tournent sur CPU — mesuré à 356 Mio de RAM et
+# 0 de VRAM.
+#
+# `faster-whisper` plutôt qu'`openai-whisper` que HOS-064 visait : celui-ci
+# tire PyTorch (~2,5 Gio) pour être plus lent sur CPU, CTranslate2 pèse
+# 35 Mo. Aller-retour mesuré le 2026-08-26, Piper prononce et Whisper
+# relit : mot pour mot, 1,5 s.
+faster-whisper==1.2.1
+# PyAV 19 n'a plus `metadata_errors`, que faster-whisper 1.2.1 lui passe : dicter répondait par une erreur (Windows, 2026-12-28).
+av==18.1.1
+websockets==17.1

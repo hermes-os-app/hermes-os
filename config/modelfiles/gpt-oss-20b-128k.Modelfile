@@ -1,0 +1,35 @@
+# gpt-oss-20b-128k — role deep reasoning/verification (orchestrator, code,
+# code_agentic, reasoning, security). Recree le 2026-09-17 : ce tag n'etait
+# plus installe sur cette machine (les onze roles du catalogue sauf
+# `standard` pointaient sur des tags absents — voir model_guard.py au
+# demarrage du backend, docs/model-selection.md campagne du 2026-09-17).
+#
+# Base : bibliotheque Ollama officielle `gpt-oss:20b`, format natif MXFP4
+# (4 bits, natif au modele, pas une quantification tierce), architecture
+# `gptoss`, 20,9 Md de parametres, contexte natif annonce 131072.
+#
+#   ollama pull gpt-oss:20b
+#   ollama create gpt-oss-20b-128k -f config/modelfiles/gpt-oss-20b-128k.Modelfile
+#
+# ## Le palier retenu, mesure sur cette machine (RX 6800, 15,98 Gio)
+#
+#   65536   : 14,18 Gio totale, 0 % deport CPU, 92,7 tok/s   <- retenu
+#   131072  : 15,48 Gio totale, **11,3 % deport CPU**, 82,4 tok/s — rejete
+#
+# 131072 est pourtant le contexte natif annonce : il deborde ici parce que
+# la carte n'a que 15,98 Gio et gpt-oss en pese deja 14,18 a 64k. Regle
+# stricte de ce depot — un seul octet de deport rejette le palier — donc
+# 65536 est le plus grand palier qui tient entierement en VRAM.
+#
+# Pas de RENDERER/PARSER explicites : `gptoss` est une architecture a
+# support natif dans Ollama (format Harmony), le template embarque suffit —
+# contrairement aux modeles communautaires bases sur Qwen3.5 qui exigent
+# `RENDERER qwen3.5` / `PARSER qwen3.5` pour que les appels d'outils et le
+# raisonnement soient extraits de la reponse.
+#
+# Verdict agentique et bancs de code/raisonnement : voir
+# docs/model-selection.md, campagne du 2026-09-17.
+
+FROM gpt-oss:20b
+
+PARAMETER num_ctx 65536

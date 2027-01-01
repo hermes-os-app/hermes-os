@@ -1,0 +1,543 @@
+# VISION battery — Hermes Benchmark Suite.
+#
+# Scene understanding, spatial relationships, counting, charts, diagrams,
+# multi-image comparison (simulated as one composite image — see
+# composite_panels below), and visual reasoning. Not OCR: only two tasks
+# in the whole battery (S5-T4, S7-T4) use read_reference, the one
+# text-reading generator.
+#
+# Every image is drawn by backend/benchmark_suite/vision_gen.py from a
+# seed, so the correct answer is known at the pixel level. Validators
+# below mostly omit `expected` on purpose — the runner auto-fills it from
+# the generator's own computed answer (see runner.py's `_run_one_task`),
+# so the YAML can't drift from what was actually drawn.
+#
+# Difficulty rises through what's drawn and asked (more shapes, more
+# boxes, tighter bar values, combined conditions), not prompt length.
+
+steps:
+  1:
+    - id: vis-s1-t1
+      title: "Count red circles"
+      category: counting
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: "How many red circles are in this image? Reply with only the number."
+      image:
+        generator: count_shapes
+        seed: 101
+        args: {target_color: red, total: 10, target_count: 4}
+      timeout_s: 90
+
+    - id: vis-s1-t2
+      title: "Simple spatial relationship: left/right"
+      category: spatial
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        Two shapes are labeled A and B. Is A to the "left of" or "right
+        of" B? Reply with only that exact phrase.
+      image:
+        generator: spatial_relationship
+        seed: 102
+        args: {relation: "left of"}
+      timeout_s: 90
+
+    - id: vis-s1-t3
+      title: "Count blue circles"
+      category: counting
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: "How many blue circles are in this image? Reply with only the number."
+      image:
+        generator: count_shapes
+        seed: 103
+        args: {target_color: blue, total: 9, target_count: 3}
+      timeout_s: 90
+
+    - id: vis-s1-t4
+      title: "Simple spatial relationship: above/below"
+      category: spatial
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        Two shapes are labeled A and B. Is A "above" or "below" B? Reply
+        with only that exact word.
+      image:
+        generator: spatial_relationship
+        seed: 104
+        args: {relation: "above"}
+      timeout_s: 90
+
+  2:
+    - id: vis-s2-t1
+      title: "Tallest bar's label"
+      category: charts
+      quick: true
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        This is a bar chart of monthly values. Which month has the
+        tallest bar? Reply with only that month's label.
+      image:
+        generator: bar_chart_tallest_label
+        seed: 201
+        args: {labels: [Jan, Feb, Mar], values: [40, 85, 60]}
+      timeout_s: 90
+
+    - id: vis-s2-t2
+      title: "Count green circles among distractors"
+      category: counting
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: "How many green circles are in this image? Reply with only the number."
+      image:
+        generator: count_shapes
+        seed: 202
+        args: {target_color: green, total: 11, target_count: 5}
+      timeout_s: 90
+
+    - id: vis-s2-t3
+      title: "Simple diagram: what does Start point to"
+      category: diagrams
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        This is a simple flow diagram with boxes connected by an arrow.
+        Which box does the arrow from the first box point to? Reply with
+        only that box's label.
+      image:
+        generator: diagram_connectivity
+        seed: 203
+        args: {labels: [Start, Finish], source_idx: 0}
+      timeout_s: 90
+
+    - id: vis-s2-t4
+      title: "Spatial relationship, second orientation"
+      category: spatial
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        Two shapes are labeled A and B. Is A "above" or "below" B? Reply
+        with only that exact word.
+      image:
+        generator: spatial_relationship
+        seed: 204
+        args: {relation: "below"}
+      timeout_s: 90
+
+  3:
+    - id: vis-s3-t1
+      title: "Approximate value of the tallest bar"
+      category: charts
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 8
+      prompt: >-
+        This is a bar chart with a number printed above each bar. What
+        is the value of the tallest bar? Reply with only the number.
+      image:
+        generator: bar_chart_tallest_value
+        seed: 301
+        args: {labels: [Q1, Q2, Q3], values: [55, 30, 78]}
+      timeout_s: 90
+
+    - id: vis-s3-t2
+      title: "Count red shapes above the line"
+      category: visual_reasoning
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has a horizontal line through the middle, with red
+        and blue circles scattered above and below it. How many red
+        circles are above the line? Reply with only the number.
+      image:
+        generator: combined_condition_count
+        seed: 302
+        args: {target_color: red, total: 12}
+      timeout_s: 120
+
+    - id: vis-s3-t3
+      title: "Three-box diagram connectivity"
+      category: diagrams
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        This flow diagram has three boxes connected by arrows in
+        sequence. Which box does the arrow from the middle box point to?
+        Reply with only that box's label.
+      image:
+        generator: diagram_connectivity
+        seed: 303
+        args: {labels: [Intake, Review, Approved], source_idx: 1}
+      timeout_s: 90
+
+    - id: vis-s3-t4
+      title: "Count among more distractors"
+      category: counting
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: "How many orange circles are in this image? Reply with only the number."
+      image:
+        generator: count_shapes
+        seed: 304
+        args: {target_color: orange, total: 13, target_count: 6}
+      timeout_s: 120
+
+  4:
+    - id: vis-s4-t1
+      title: "Count blue circles despite overlap"
+      category: visual_reasoning
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has circles of several colors, and some of them
+        overlap each other. How many blue circles are in this image?
+        Reply with only the number.
+      image:
+        generator: occluded_shapes_count
+        seed: 352
+        args: {target_color: blue, total: 9, target_count: 4}
+      timeout_s: 120
+
+    - id: vis-s4-t2
+      title: "Tallest bar's label among five close values"
+      category: charts
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        This bar chart has five bars with fairly close values. Which one
+        is tallest? Reply with only that bar's label.
+      image:
+        generator: bar_chart_tallest_label
+        seed: 412
+        args: {labels: [A, B, C, D, E], values: [58, 62, 71, 65, 60]}
+      timeout_s: 120
+
+    - id: vis-s4-t3
+      title: "Four-box diagram connectivity"
+      category: diagrams
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        This flow diagram has four boxes connected in sequence. Which
+        box does the arrow from the third box point to? Reply with only
+        that box's label.
+      image:
+        generator: diagram_connectivity
+        seed: 403
+        args: {labels: [Plan, Build, Test, Ship], source_idx: 2}
+      timeout_s: 120
+
+    - id: vis-s4-t4
+      title: "Count circles matching both color and size"
+      category: visual_reasoning
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has circles of different colors and two different
+        sizes (small and large). How many circles are BOTH blue AND
+        large? Reply with only the number.
+      image:
+        generator: size_and_color_discrimination
+        seed: 414
+        args: {target_color: blue, target_size: large, total: 12}
+      timeout_s: 120
+
+  5:
+    - id: vis-s5-t1
+      title: "Count occluded circles by color"
+      category: visual_reasoning
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has circles of several colors, and some of them
+        overlap each other. How many green circles are in this image?
+        Reply with only the number.
+      image:
+        generator: occluded_shapes_count
+        seed: 511
+        args: {target_color: green, total: 14, target_count: 5}
+      timeout_s: 150
+
+    - id: vis-s5-t2
+      title: "Compare two panels, larger gap"
+      category: multi_image
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has two labeled panels side by side, Panel A and
+        Panel B, each with some circles. How many more circles does
+        Panel A have than Panel B (this can be negative if B has more)?
+        Reply with only the number.
+      image:
+        generator: composite_panels
+        seed: 512
+        args: {count_a: 11, count_b: 6}
+      timeout_s: 150
+
+    - id: vis-s5-t3
+      title: "Value of the tallest bar, tighter spread"
+      category: charts
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 6
+      prompt: >-
+        This is a bar chart with a number printed above each bar. What
+        is the value of the tallest bar? Reply with only the number.
+      image:
+        generator: bar_chart_tallest_value
+        seed: 513
+        args: {labels: [W1, W2, W3, W4], values: [71, 75, 68, 73]}
+      timeout_s: 150
+
+    - id: vis-s5-t4
+      title: "Read one reference code among twelve"
+      category: reference_reading
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        This document lists twelve numbered reference codes. What is
+        the reference code on line 10? Reply with only the code.
+      image:
+        generator: read_reference
+        seed: 514
+        args: {count: 12, target_row: 9}
+      timeout_s: 150
+
+  6:
+    - id: vis-s6-t1
+      title: "Count circles matching both color and size, denser field"
+      category: visual_reasoning
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has circles of different colors and two different
+        sizes (small and large). How many circles are BOTH red AND
+        small? Reply with only the number.
+      image:
+        generator: size_and_color_discrimination
+        seed: 611
+        args: {target_color: red, target_size: small, total: 15}
+      timeout_s: 150
+
+    - id: vis-s6-t2
+      title: "Follow the correct branch of a decision diagram"
+      category: diagrams
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        This flow diagram starts at "Ticket", reaches a decision box
+        "Priority?", and branches to two different outcomes labeled
+        "Yes" and "No". Following the "No" branch, which box is reached?
+        Reply with only that box's label.
+      image:
+        generator: branching_diagram
+        seed: 612
+        args: {follow: "No", start_label: Ticket, decision_label: "Priority?", yes_label: Escalate, no_label: Queue}
+      timeout_s: 150
+
+    - id: vis-s6-t3
+      title: "Count occluded circles, larger total"
+      category: visual_reasoning
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has circles of several colors, and some of them
+        overlap each other. How many blue circles are in this image?
+        Reply with only the number.
+      image:
+        generator: occluded_shapes_count
+        seed: 613
+        args: {target_color: blue, total: 18, target_count: 7}
+      timeout_s: 150
+
+    - id: vis-s6-t4
+      title: "Shape satisfying two spatial constraints at once"
+      category: spatial
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        Four shapes are labeled A, B, C, D. Which of B or D is BOTH to
+        the right of A AND below C? Reply with only that single letter.
+        If neither or both satisfy this, reply with "NONE".
+      image:
+        generator: multi_constraint_spatial
+        seed: 618
+        args: {}
+      timeout_s: 150
+
+  7:
+    - id: vis-s7-t1
+      title: "Compare two panels, small gap"
+      category: multi_image
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has two labeled panels side by side, Panel A and
+        Panel B, each with some circles. How many more circles does
+        Panel A have than Panel B (this can be negative if B has more)?
+        Reply with only the number.
+      image:
+        generator: composite_panels
+        seed: 711
+        args: {count_a: 9, count_b: 7}
+      timeout_s: 180
+
+    - id: vis-s7-t2
+      title: "Chart reading plus a stated arithmetic rule"
+      category: charts
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 3
+      prompt: >-
+        This bar chart shows four values, with a note underneath stating
+        a rule. Apply the rule as instructed, then report the resulting
+        value of the bar that becomes tallest AFTER applying the rule.
+        Reply with only the number.
+      image:
+        generator: annotated_chart_calculation
+        seed: 712
+        args: {labels: [A, B, C, D], values: [62, 58, 65, 60], bonus: 9}
+      timeout_s: 180
+
+    - id: vis-s7-t3
+      title: "Count occluded circles among the densest field"
+      category: visual_reasoning
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has circles of several colors, and some of them
+        overlap each other. How many orange circles are in this image?
+        Reply with only the number.
+      image:
+        generator: occluded_shapes_count
+        seed: 713
+        args: {target_color: orange, total: 18, target_count: 6}
+      timeout_s: 180
+
+    - id: vis-s7-t4
+      title: "Shape satisfying two spatial constraints, second layout"
+      category: spatial
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        Four shapes are labeled A, B, C, D. Which of B or D is BOTH to
+        the right of A AND below C? Reply with only that single letter.
+        If neither or both satisfy this, reply with "NONE".
+      image:
+        generator: multi_constraint_spatial
+        seed: 714
+        args: {}
+      timeout_s: 180
+
+  8:
+    - id: vis-s8-t1
+      title: "Compare two panels, hardest (near-identical) counts"
+      category: multi_image
+      quick: true
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has two labeled panels side by side, Panel A and
+        Panel B, each with some circles. How many more circles does
+        Panel A have than Panel B (this can be negative if B has more)?
+        Reply with only the number.
+      image:
+        generator: composite_panels
+        seed: 811
+        args: {count_a: 9, count_b: 8}
+      timeout_s: 210
+
+    - id: vis-s8-t2
+      title: "Follow the correct branch, second layout"
+      category: diagrams
+      quick: false
+      validator: exact_match
+      validator_args: {}
+      prompt: >-
+        This flow diagram starts at "Request", reaches a decision box
+        "Budget OK?", and branches to two different outcomes labeled
+        "Yes" and "No". Following the "No" branch, which box is reached?
+        Reply with only that box's label.
+      image:
+        generator: branching_diagram
+        seed: 812
+        args: {follow: "No", start_label: Request, decision_label: "Budget OK?", yes_label: Proceed, no_label: Hold}
+      timeout_s: 210
+
+    - id: vis-s8-t3
+      title: "Count circles matching both color and size, hardest density"
+      category: visual_reasoning
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 0.5
+      prompt: >-
+        This image has circles of different colors and two different
+        sizes (small and large). How many circles are BOTH green AND
+        small? Reply with only the number.
+      image:
+        generator: size_and_color_discrimination
+        seed: 813
+        args: {target_color: green, target_size: small, total: 18}
+      timeout_s: 210
+
+    - id: vis-s8-t4
+      title: "Chart reading plus a stated arithmetic rule, five bars"
+      category: charts
+      quick: false
+      validator: numeric_tolerance
+      validator_args:
+        tolerance: 3
+      prompt: >-
+        This bar chart shows five values, with a note underneath stating
+        a rule. Apply the rule as instructed, then report the resulting
+        value of the bar that becomes tallest AFTER applying the rule.
+        Reply with only the number.
+      image:
+        generator: annotated_chart_calculation
+        seed: 814
+        args: {labels: [A, B, C, D, E], values: [70, 74, 68, 73, 71], bonus: 7}
+      timeout_s: 210

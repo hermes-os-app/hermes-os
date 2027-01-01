@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOURCE="$(readlink -f "${BASH_SOURCE[0]}")"
+ROOT="${HERMES_OS_ROOT:-$(cd "$(dirname "$SOURCE")/../.." && pwd)}"
+PYTHON="${HERMES_PYTHON:-${ROOT}/.venv/bin/python}"
+
+if [[ ! -x "$PYTHON" ]]; then
+  echo "Hermes OS backend: Python introuvable: $PYTHON" >&2
+  exit 1
+fi
+
+# Node pris par `install.sh` pour Hermes OS seul, quand celui de la distribution est trop ancien.
+NODE_A_NOUS="${XDG_DATA_HOME:-$HOME/.local/share}/hermes-os/outils/node/bin"
+[[ ! -x "$NODE_A_NOUS/node" ]] || export PATH="$NODE_A_NOUS:$PATH"
+
+cd "$ROOT"
+# glibc ouvre jusqu'à huit réserves de 64 Mio par cœur, une par fil : la soixantaine de fils du backend en tenait des
+# dizaines à moitié vides (relevé du 2026-12-25). Deux suffisent, Python n'alloue presque jamais en parallèle.
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+# Une valise ouverte hier (Garde, Changer de PC) se met en place avant que le backend n'ouvre ses bases.
+if [[ -f "${HERMES_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/hermes-os}/demenagement/pret.json" ]]; then
+  "$PYTHON" -m backend.sauvegardes --appliquer-reprise || echo "Hermes OS backend: reprise non appliquée" >&2
+fi
+# Un « restart » n'arrête pas les modèles Strata liés au service (`PartOf` ne vaut que pour un « stop », essai du 2026-12-28) :
+# Qwen4 restait sur la carte, inconnu du nouveau backend, qui lui refusait une seconde place puis le tuait.
+if command -v systemctl >/dev/null; then
+  systemctl --user stop 'hermes-os-strata-*.scope' 2>/dev/null || true
+fi
+# Sans délai, uvicorn attend la fin des liaisons ouvertes (cockpit, MCP), qui ne finissent jamais : systemd le tuait à dix
+# secondes et la fermeture propre n'avait pas lieu (26 arrêts sur 66 la semaine du 2026-12-28).
+exec "$PYTHON" -m uvicorn backend.main:app --host "${HERMES_BACKEND_HOST:-127.0.0.1}" --port "${HERMES_BACKEND_PORT:-8000}" \
+  --timeout-graceful-shutdown 3

@@ -1,0 +1,114 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets / local config
+.env
+
+# Node / frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Runtime data (SQLite, ChromaDB, logs, snapshots)
+data/db/*
+data/logs/*
+data/snapshots/*
+# Base du bus d'événements : état d'exécution, pas du code source.
+data/eventbus/
+!data/db/.gitkeep
+!data/logs/.gitkeep
+!data/snapshots/.gitkeep
+
+# Diagnostic capture logs (scripts/capture_proxy.py output)
+scripts/capture_log.jsonl
+
+# Workflow output (the new-app workflow's default files_apply target —
+# generated app code belongs in its own repo, not this one)
+data/generated/
+
+# OS
+.DS_Store
+
+# Verrou de session du CLI Claude Code (non lié au projet)
+.claude/scheduled_tasks.lock
+
+# Trace d execution du garde-fou (HOS-141), pas du code.
+config/hooks/*.log
+
+# Mise en scène temporaire d'un remplacement de code (backend/maj/code.py) —
+# nettoyée après chaque bascule, ne devrait jamais persister, mais ne doit
+# jamais être commitée si une interruption la laisse derrière elle.
+.maj_staging/
+
+# Images d'analyse extraites d'un rendu (HOS-202). Un `git add -A` en a
+# commite 881, soit ~390 Mo, pendant la campagne de mesure de HOS-201 :
+# ces dossiers sont des sous-produits jetables d'un script de mesure, pas
+# du depot. Ils appartiennent au scratchpad, jamais ici.
+/fr_*/
+/fx_*/
+/fy_*/
+/fz_*/
+/b_*/
+/q_*/
+/w_*/
+/z_*/
+/t_fixe/
+/t_zoom/
+/tz_*/
+# Sorties des sondes de mesure (HOS-207) : elles appartiennent au
+# scratchpad, jamais au depot.
+/limites.json
+/table_tuiles.json
+
+# Rendus, voix, captures et journaux d'essai : 170 Mo relevés dans `.scratch/` le 2026-12-23. Seuls les plans, les comptes
+# rendus et les scripts d'un chantier entrent au dépôt.
+.scratch/**/captures/
+.scratch/**/*.mp4
+.scratch/**/*.mp3
+.scratch/**/*.wav
+.scratch/**/*.png
+.scratch/**/*.jpg
+.scratch/**/*.log
+.scratch/bleach-bankai/specs/
+
+# Local environment and runtime data
+.env.*
+!.env.example
+data/chroma/
+data/*.db
+
+# Réglages personnels du CLI Claude Code (permissions accordées sur ce poste).
+.claude/settings.local.json
+
+# Journal de Hermes Agent lancé avec la racine du dépôt pour cwd : état
+# d'exécution, pas du code.
+/.hermes/
+
+# Dossiers "~" littéraux créés par un outil qui ne développe pas le tilde
+~/
+**/~/
+
+# Journaux écrits par get_logger() lors des tests (logs/singleton_test.log était suivi par erreur)
+logs/*.log
+
+# Construit depuis android/, trop lourd pour le dépôt
+mobile/jarvis.apk
+mobile/hermes-os.apk
+mobile/jarvis.json
+.playwright-mcp/
+.archify/
+
+# graphify : le graphe se reconstruit (hook git), il ne se versionne pas.
+graphify-out/
+
+# Réglage d'autonomie d'Aegis : propre à une machine. Suivi jusqu'au 2026-12-23, il livrait `full` à toute installation neuve.
+data/autonomy_override.json
+
+# Relevés bruts des bancs : gardés sur la machine, le résultat est dans le rapport du banc.
+experiments/**/brut/
+experiments/**/tune/
+experiments/**/*.log
+packaging/windows/habillage/braise.vsf

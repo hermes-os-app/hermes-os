@@ -1,0 +1,62 @@
+# ornith-1.5-9b-192k — remplace ornith-9b-256k (HOS Ornith 1.0 -> 1.5, 2026-09-16).
+#
+# Base : ornith-ai/Ornith-1.5-9B-GGUF, un ~9,2 Md dense derive de Qwen3.5
+# avec continued pretraining/mid-training/post-training (self-improvement
+# loop etendue par rapport a 1.0), architecture `qwen35`, contexte natif
+# 262144, capacites `tools`, `thinking` et — nouveau par rapport a 1.0 —
+# `vision` (projecteur CLIP embarque, wire automatiquement par
+# `ollama pull hf.co/...`, 456 M de parametres, non exploite par le role
+# `standard` mais disponible si une future recette en a besoin).
+# Quantification Q8_0 — 10 Gio sur le disque, plus lourde que le Q5_K_M
+# choisi pour 1.0 (6,47 Gio), ce qui change directement le palier de
+# contexte utilisable (voir plus bas).
+#
+#   ollama pull hf.co/ornith-ai/Ornith-1.5-9B-GGUF:Q8_0
+#   ollama create ornith-1.5-9b-192k -f config/modelfiles/ornith-1.5-9b-192k.Modelfile
+#
+# ## Le palier retenu, mesure sur cette machine (RX 6800, 15,98 Gio)
+#
+# Echelle complete, campagne du 2026-09-16, carte videe entre paliers,
+# `occupation_physique_octets()` (sysfs DRM, pas /api/ps) :
+#
+#   65536   : 11,85 Gio totale, 0 % deport CPU, 45,3 tok/s
+#   131072  : 13,90 Gio totale, 0 % deport CPU, 45,4 tok/s   <- retenu
+#   262144  : 15,59 Gio totale, **27 % deport CPU**, 22,3 tok/s — rejete
+#
+# 256k (le contexte natif annonce, et celui qu'Ornith-1.0-Q5_K_M tenait a
+# 0 % de deport) deborde ici parce que Q8_0 pese davantage sur les poids :
+# meme fenetre, cache KV de meme taille, mais moins de marge sous les
+# 15,98 Gio de la carte avant de toucher le CPU. La regle de ce depot est
+# stricte — un seul octet de deport rejette le palier, pas de tolerance —
+# donc 131072 est le plus grand palier qui tient entierement en VRAM,
+# et 262144 n'est *pas* utilisable en pratique malgre l'annonce native.
+#
+# Verdict agentique (scripts/sonder_modeles.py, 3 essais minimum) et banc de
+# code (scripts/banc_code.py) : voir docs/model-selection.md, campagne du
+# 2026-09-16.
+#
+# ornith-9b-256k (Ornith 1.0) est retire du catalogue par cette recette :
+# Ornith 1.5 le remplace sur toute la ligne (voir docs/model-selection.md
+# pour la comparaison mesuree), Modelfile et tag supprimes une fois ce
+# remplacement valide.
+
+FROM hf.co/ornith-ai/Ornith-1.5-9B-GGUF:Q8_0
+
+# Pass-through : c'est le RENDERER natif qui met en forme, pas ce template.
+TEMPLATE {{ .Prompt }}
+
+# `qwen35` est l'architecture que rapporte `ollama show` — meme famille que
+# Ornith 1.0, meme renderer/parser.
+RENDERER qwen3.5
+PARSER qwen3.5
+
+# L'endpoint /v1 qu'emprunte Hermes Agent ne transporte pas `num_ctx` :
+# c'est ici, et nulle part ailleurs, que la fenetre se decide en production.
+# 2026-09-26 : 196608, la fenetre mesuree du catalogue llama.cpp (14,91 Gio,
+# 0 % de deport) que sert desormais le role `standard`.
+PARAMETER num_ctx 196608
+
+# Valeurs publiees par l'editeur pour cette famille (identiques a 1.0).
+PARAMETER temperature 0.6
+PARAMETER top_p 0.95
+PARAMETER top_k 20

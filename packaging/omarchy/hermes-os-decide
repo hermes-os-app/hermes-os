@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# GLiNER2.5-Decide (routage, Système 1) — tourne dans SON venv, jamais dans
+# .venv de Hermes OS (règle d'isolation de CLAUDE.md, leçon HOS-103). Le
+# venv se crée avec install-decide.sh ; sans lui ce service s'arrête et le
+# routage retombe sur ses règles déterministes.
+set -euo pipefail
+
+ROOT="${HERMES_OS_ROOT:?HERMES_OS_ROOT non défini — lancer packaging/omarchy/install.sh}"
+PYTHON="${HERMES_DECIDE_PYTHON:-$HOME/.local/share/hermes-os/gliner-venv/bin/python}"
+
+if [[ ! -x "$PYTHON" ]]; then
+  echo "Hermes OS Decide: interpréteur absent ($PYTHON) — lancer packaging/omarchy/install-decide.sh" >&2
+  exit 1
+fi
+exec "$PYTHON" "$ROOT/backend/integrations/decide/serveur.py"

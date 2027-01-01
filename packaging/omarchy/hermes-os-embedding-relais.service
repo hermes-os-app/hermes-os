@@ -1,0 +1,10 @@
+# Relaie le port public (8095) vers le service réel (18095), qu'il démarre et garde en vie tant qu'il sert.
+[Unit]
+Description=Hermes OS Embedding (Granite r2, CPU) — relais à la demande
+Requires=hermes-os-embedding.service
+After=hermes-os-embedding.service
+
+[Service]
+EnvironmentFile=-%h/.config/hermes-os/environment
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=${HERMES_VEILLE_S} 127.0.0.1:18095
+Environment=HERMES_VEILLE_S=900
